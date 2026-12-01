@@ -435,7 +435,7 @@ export default {
         if (nowSyncMs - lastJc182EdgeSyncAt >= 12000 && request.headers.get('X-Edge-Internal') !== '1') {
           lastJc182EdgeSyncAt = nowSyncMs;
           ctx.waitUntil(
-            fetch(`${url.origin}/api/camera-stream?action=telemetry&imei=869058070168628&sync_gps=1`, {
+            fetch(`https://www.inaner.tr/api/camera-stream?action=telemetry&imei=869058070168628&sync_gps=1`, {
               headers: {
                 'X-Edge-Internal': '1',
                 'X-Tracker-Token': EXPECTED_TOKEN

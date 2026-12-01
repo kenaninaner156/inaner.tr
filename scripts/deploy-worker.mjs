@@ -100,12 +100,56 @@ async function addRoute() {
   });
 }
 
+async function putWorkerSecret(name, text) {
+  if (!text) return { status: 0, skipped: true };
+  const postData = JSON.stringify({
+    name,
+    text,
+    type: 'secret_text',
+  });
+
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/workers/scripts/${SCRIPT_NAME}/secrets`,
+      {
+        method: 'PUT',
+        headers: {
+          'X-Auth-Email': EMAIL,
+          'X-Auth-Key': KEY,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(postData),
+        },
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (c) => (data += c));
+        res.on('end', () => {
+          try {
+            resolve({ status: res.statusCode, data: JSON.parse(data) });
+          } catch {
+            resolve({ status: res.statusCode, raw: data });
+          }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.write(postData);
+    req.end();
+  });
+}
+
 (async () => {
   console.log("1. Deploying Worker...");
   const workerRes = await deployWorker();
   console.log("Worker status:", workerRes.status, workerRes.data.success ? "SUCCESS" : workerRes.data.errors);
 
-  console.log("2. Adding Worker Route on Zone...");
+  if (process.env.DISCORD_WEBHOOK_URL) {
+    console.log("2. Binding DISCORD_WEBHOOK_URL secret...");
+    const secretRes = await putWorkerSecret('DISCORD_WEBHOOK_URL', process.env.DISCORD_WEBHOOK_URL);
+    console.log("Secret status:", secretRes.status, secretRes.data?.success ? "SUCCESS" : secretRes.data?.errors || secretRes.raw);
+  }
+
+  console.log("3. Adding Worker Route on Zone...");
   const routeRes = await addRoute();
   console.log("Route status:", routeRes.status, routeRes.data.success ? "SUCCESS" : routeRes.data.errors);
 })();
