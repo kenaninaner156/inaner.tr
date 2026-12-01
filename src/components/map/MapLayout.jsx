@@ -227,7 +227,7 @@ const pollEdgeLive = async (companyId) => {
       refreshCameraHardwareGps();
     }
 
-    const res = await authFetch(`https://inaner.tr/api/save-location?action=get_live&_t=${nowMs}`, {
+    const res = await authFetch(`/api/save-location?action=get_live&_t=${nowMs}`, {
       cache: 'no-store'
     });
     const data = res.ok ? await res.json() : { success: true, vehicles: [] };
@@ -545,7 +545,7 @@ export default function MapLayout({ onReady, onOpenMenu, isMobile }) {
   // Geofence listesini Cloudflare D1 veritabanına otomatik senkronize et
   useEffect(() => {
     if (Array.isArray(geofences) && geofences.length > 0) {
-      authFetch('https://inaner.tr/api/save-location?action=sync_geofences', {
+      authFetch('/api/save-location?action=sync_geofences', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ geofences })

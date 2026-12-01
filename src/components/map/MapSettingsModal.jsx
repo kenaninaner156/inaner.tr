@@ -152,7 +152,7 @@ function DeviceTab({ unmappedActiveDeviceIds }) {
     setSavingMapping(true);
     try {
       // 0. Cloudflare Edge D1 ve bellek önbelleğinden sil (3.5 sn sonra geri gelmesini önler)
-      await authFetch(`https://inaner.tr/api/save-location?action=delete_device&deviceId=${encodeURIComponent(deviceId)}`, {
+      await authFetch(`/api/save-location?action=delete_device&deviceId=${encodeURIComponent(deviceId)}`, {
         method: 'POST'
       }).catch(() => {});
       // 1. live_positions'dan sil

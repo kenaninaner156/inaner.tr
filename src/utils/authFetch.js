@@ -33,6 +33,9 @@ export function initAuthSessionCookieSync() {
 }
 
 export async function getCurrentIdToken() {
+    if (typeof auth.authStateReady === 'function') {
+        await auth.authStateReady();
+    }
     const user = auth.currentUser;
     if (!user) return null;
     try {
