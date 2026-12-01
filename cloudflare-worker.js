@@ -29,12 +29,12 @@ function logEvent(type, data) {
   if (debugLogs.length > 50) debugLogs.pop();
 }
 
-const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1517513169105453076/EINW0QQLQqMD-Nnl1LTNPIIC-d2oX1_qTns9JZXL4bX2qqLibE1NIG98E0--efZSrcyc";
-
 // Spam yapmamak için yalnızca kritik olaylarda (Geofence, Sefer Başlama/Bitiş) bildirim gönderir
-async function notifyDiscord(content) {
+async function notifyDiscord(content, env) {
+  const webhook = env?.DISCORD_WEBHOOK_URL || '';
+  if (!webhook) return;
   try {
-    await fetch(DISCORD_WEBHOOK, {
+    await fetch(webhook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content })
@@ -144,7 +144,8 @@ export default {
     }
 
     try {
-      const EXPECTED_TOKEN = "inaner123";
+      const EXPECTED_TOKEN = env?.TRACKER_TOKEN || "inaner123";
+      const REGISTERED_IMEI = String(env?.GOKSEL_IMEI || '869058070168628');
 
       // Parametreleri Çözümle
       let data = {};
@@ -175,6 +176,23 @@ export default {
       }
 
       const action = data.action || url.searchParams.get('action');
+
+      // Yetkilendirme Kalkanı: Geçerli telemetri token'ı, Firebase Bearer JWT veya kayıtlı JC182 donanım push'u zorunludur
+      const authHeader = request.headers.get('Authorization') || '';
+      const hasBearerJwt = authHeader.startsWith('Bearer ') && authHeader.slice(7).split('.').length === 3 && authHeader.length > 80;
+      const providedToken = data.token || request.headers.get('X-Tracker-Token') || '';
+      const hasValidToken = providedToken === EXPECTED_TOKEN;
+      const pushImei = String(data.deviceImei || data.imei || '');
+      const isRegisteredJimiPush =
+        url.pathname === '/location/push' &&
+        (pushImei === REGISTERED_IMEI || (typeof data.msgType === 'string' && data.msgType.startsWith('jimi.push.')));
+
+      if (!hasValidToken && !hasBearerJwt && !isRegisteredJimiPush) {
+        return new Response(JSON.stringify({ error: 'Yetkisiz telemetri erişimi.' }), {
+          status: 401,
+          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
+        });
+      }
 
       // ── 1. D1 TEST & TEŞHİS UCU ──
       if (action === 'test_d1' || action === 'get_debug') {
@@ -418,7 +436,10 @@ export default {
           lastJc182EdgeSyncAt = nowSyncMs;
           ctx.waitUntil(
             fetch(`${url.origin}/api/camera-stream?action=telemetry&imei=869058070168628&sync_gps=1`, {
-              headers: { 'X-Edge-Internal': '1' }
+              headers: {
+                'X-Edge-Internal': '1',
+                'X-Tracker-Token': EXPECTED_TOKEN
+              }
             }).catch(() => {})
           );
         }
@@ -786,7 +807,7 @@ export default {
               activeGeofenceId = currentGeofence.id;
               geofenceEntryTime = pointTime;
               geofenceEventTriggered = true;
-              notifyDiscord(`[GEOFENCE GİRİŞ] **${deviceId}** '${currentGeofence.name}' bölgesine giriş yaptı.`);
+              notifyDiscord(`[GEOFENCE GİRİŞ] **${deviceId}** '${currentGeofence.name}' bölgesine giriş yaptı.`, env);
             }
           } else {
             // Tır özel bölge DIŞINDA
@@ -797,7 +818,7 @@ export default {
                 // Tesis kapısından yola çıktı -> YENİ SEFERİ BAŞLAT
                 activeTripStartTime = pointTime;
                 geofenceEventTriggered = true;
-                notifyDiscord(`[YENİ SEFER] **${deviceId}** özel bölgeden çıkış yaptı. Yeni sefer başlatıldı.`);
+                notifyDiscord(`[YENİ SEFER] **${deviceId}** özel bölgeden çıkış yaptı. Yeni sefer başlatıldı.`, env);
                 // Bellekteki eski rota izini temizle
                 if (prevMem) prevMem.recentTrail = [];
                 d1TrailCache.delete(deviceId);
@@ -823,7 +844,7 @@ export default {
             const timeSinceLastUpdateMin = (pointTime - new Date(lastPointForKm.updated_at).getTime()) / 60000;
             if (timeSinceLastUpdateMin >= 30 && speed > 5) {
               activeTripStartTime = pointTime;
-              notifyDiscord(`[MOLA BİTTİ] **${deviceId}** 30 dakikalık duraklamanın ardından tekrar seyre başladı.`);
+              notifyDiscord(`[MOLA BİTTİ] **${deviceId}** 30 dakikalık duraklamanın ardından tekrar seyre başladı.`, env);
               if (prevMem) prevMem.recentTrail = [];
             }
           }

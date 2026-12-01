@@ -1,46 +1,26 @@
 /* eslint-env node */
-import { db, adminAuth as auth } from '../lib/firebaseAdmin.js';
+import { db } from '../lib/firebaseAdmin.js';
+import { requireApprovedUser, setStrictCors } from '../lib/apiAuth.js';
+import { getCompanyGibCredentials } from '../lib/gibSecrets.js';
 import { EInvoiceApi, EInvoiceCurrencyType, EInvoiceCountry, EInvoiceUnitType, InvoiceType } from 'e-fatura';
 
 export default async function handler(req, res) {
+    setStrictCors(req, res);
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Sadece POST kabul edilir.' });
     }
 
-    if (!db || !auth) {
+    if (!db) {
         return res.status(500).json({ error: 'Firebase Admin SDK baslatilamadi. Lütfen credentials ayarlarini kontrol edin.' });
     }
 
-    // 1. Authorization Kontrolü
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Yetkilendirme basligi eksik veya gecersiz formatta.' });
-    }
+    const caller = await requireApprovedUser(req, res, { adminOnly: true });
+    if (!caller) return;
 
-    const idToken = authHeader.split('Bearer ')[1];
-    let decodedToken;
-
-    try {
-        decodedToken = await auth.verifyIdToken(idToken);
-    } catch (err) {
-        return res.status(401).json({ error: 'Gecersiz veya suresi dolmus ID Token.', details: err.message });
-    }
-
-    const callerUid = decodedToken.uid;
-
-    // 2. Caller Yetki ve Company Kontrolü
-    let callerCompanyId = null;
-    try {
-        const callerDoc = await db.collection('approved_users').doc(callerUid).get();
-        if (callerDoc.exists) {
-            const data = callerDoc.data();
-            callerCompanyId = data.companyId || null;
-        } else {
-            return res.status(403).json({ error: 'Kullanici kaydiniz onayli kullanicilar arasinda bulunamadi.' });
-        }
-    } catch (err) {
-        return res.status(500).json({ error: 'Kullanici yetkisi kontrol edilirken hata olustu.', details: err.message });
-    }
+    const callerCompanyId = caller.companyId;
 
     if (!callerCompanyId) {
         return res.status(403).json({ error: 'Bagli oldugunuz bir sirket bulunamadi. Islem yapilamaz.' });
@@ -79,15 +59,8 @@ export default async function handler(req, res) {
             return res.status(403).json({ error: 'Bu faturayi gondermeye yetkiniz bulunmamaktadir.' });
         }
 
-        // 4. Sirketin GIB Ayarlarini Firestore'dan Cek
-        const companySettingsDocId = callerCompanyId === 'inaner_logistics' ? 'info' : `${callerCompanyId}_info`;
-        const settingsDoc = await db.collection('company_data').doc(companySettingsDocId).get();
-        if (!settingsDoc.exists) {
-            return res.status(400).json({ error: 'Sirket GIB ayarlari bulunamadi. Lütfen baglanti ayarlarini tamamlayin.' });
-        }
-
-        const settingsData = settingsDoc.data();
-        const { gibUsername, gibPassword, gibTestMode = true } = settingsData;
+        // 4. Sirketin GIB Ayarlarini Izole Kasadan Cek
+        const { gibUsername, gibPassword, gibTestMode = true } = await getCompanyGibCredentials(callerCompanyId, caller.idToken);
 
         if (!gibUsername || !gibPassword) {
             return res.status(400).json({ error: 'GIB portal giris bilgileri (Kullanici adi, sifre) eksik.' });

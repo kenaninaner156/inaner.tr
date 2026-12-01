@@ -154,15 +154,15 @@ function TireOverlay({ tireId, tiresData, calibrationRef, isSelected, onSelectTi
   const [hovered, setHovered] = useState(false);
 
   const tireObj = useMemo(() => TIRE_POSITIONS.find(t => t.id === tireId), [tireId]);
-  if (!tireObj) return null;
 
   // Lastik durum rengini belirle
   const statusColors = { İyi: '#10b981', Orta: '#f59e0b', Kritik: '#ef4444' };
   const status = tiresData?.[tireId]?.status || 'İyi';
   const baseColor = statusColors[status] || '#10b981';
 
-  // Animasyon: Pulsing, yavaş dönme ve konum/ölçek güncelleme
+  // Animasyon: Pulsing, yavaş dönme ve konum/ölçek güncelleme (React Hook kuralı gereği erken return öncesinde çağrılır)
   useFrame((state) => {
+    if (!tireObj || !meshRef.current) return;
     if (meshRef.current) {
       const cal = calibrationRef.current;
       const offsets = cal.offsets?.[tireId] || [0, 0, 0];
@@ -179,6 +179,8 @@ function TireOverlay({ tireId, tiresData, calibrationRef, isSelected, onSelectTi
       meshRef.current.scale.set(r, w, r);
     }
   });
+
+  if (!tireObj) return null;
 
   return (
     <mesh 

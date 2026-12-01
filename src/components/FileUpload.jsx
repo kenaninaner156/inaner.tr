@@ -81,7 +81,7 @@ const FileUpload = ({ files = [], onChange, maxSizeMB = 3, hideHint = false }) =
                                     <img src={f.data} alt={f.name} className="w-10 h-10 object-cover rounded-md border border-[var(--border-color)] cursor-pointer hover:opacity-80 transition" />
                                 </a>
                             ) : (
-                                <button onClick={() => openFile(f)} className="w-10 h-10 bg-slate-700 rounded-md flex items-center justify-center hover:bg-slate-600 transition cursor-pointer" title="PDF'i Aç">
+                                <button type="button" onClick={() => openFile(f)} className="w-10 h-10 bg-slate-700 rounded-md flex items-center justify-center hover:bg-slate-600 transition cursor-pointer" title="PDF'i Aç">
                                     <FileText size={18} className="text-red-400" />
                                 </button>
                             )}
@@ -89,8 +89,9 @@ const FileUpload = ({ files = [], onChange, maxSizeMB = 3, hideHint = false }) =
                                 <p className="text-sm text-[var(--text-primary)] truncate">{f.name}</p>
                                 <p className="text-xs text-slate-500">{formatSize(f.size)}</p>
                             </div>
-                            <button onClick={() => removeFile(f.id)}
-                                className="text-slate-600 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100">
+                            <button type="button" onClick={() => removeFile(f.id)}
+                                className="text-slate-500 hover:text-red-400 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 cursor-pointer"
+                                title="Dosyayı Kaldır">
                                 <X size={16} />
                             </button>
                         </div>

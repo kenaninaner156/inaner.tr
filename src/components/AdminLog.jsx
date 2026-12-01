@@ -2,6 +2,7 @@ import React, { useContext, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { DataContext } from '../context/DataContext';
 import { sendDiscordAlert } from '../services/discordWebhook';
+import { authFetch } from '../utils/authFetch';
 import { 
     Shield, Trash2, CheckCircle2, AlertTriangle, Users, X, RotateCcw, 
     Search, Calendar, MapPin, MonitorSmartphone, Download, ChevronDown, 
@@ -256,17 +257,33 @@ const AdminLog = () => {
 
     const handleSecureClear = async (e) => {
         e.preventDefault();
-        if (clearPassword === 'Newrules1.') {
-            await clearLog();
-            sendDiscordAlert({
-                type: 'danger',
-                title: 'Denetim Logları Temizlendi',
-                description: 'Yönetici tarafından log geçmişi silindi.'
+        try {
+            const res = await authFetch('/api/admin-action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'clearAdminLogs',
+                    payload: { password: clearPassword }
+                })
             });
-            setIsClearModalOpen(false);
-            setClearPassword('');
-            setClearError(false);
-        } else {
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.success) {
+                if (typeof clearLog === 'function') {
+                    try { await clearLog(); } catch { /* sunucu sildi */ }
+                }
+                sendDiscordAlert({
+                    type: 'danger',
+                    title: 'Denetim Logları Temizlendi',
+                    description: 'Yönetici tarafından log geçmişi silindi.'
+                });
+                setIsClearModalOpen(false);
+                setClearPassword('');
+                setClearError(false);
+            } else {
+                setClearError(true);
+                setTimeout(() => setClearError(false), 2000);
+            }
+        } catch {
             setClearError(true);
             setTimeout(() => setClearError(false), 2000);
         }

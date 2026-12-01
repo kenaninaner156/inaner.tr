@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Lock, AlertCircle, Delete, ArrowLeft } from 'lucide-react';
+import { authFetch } from '../utils/authFetch';
+import { setPinSessionUnlocked } from '../utils/pinSession';
 
-const CORRECT_PIN = '1285';
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_SECONDS = 60;
 
@@ -9,6 +10,7 @@ const PinLockOverlay = ({ onUnlock, onCancel, companyName = 'Şirket', title = '
     const [pin, setPin] = useState('');
     const [error, setError] = useState('');
     const [isShaking, setIsShaking] = useState(false);
+    const [isVerifying, setIsVerifying] = useState(false);
     const [failedAttempts, setFailedAttempts] = useState(() => {
         return parseInt(localStorage.getItem('tir_pin_failed_attempts') || '0', 10);
     });
@@ -40,39 +42,69 @@ const PinLockOverlay = ({ onUnlock, onCancel, companyName = 'Şirket', title = '
         return () => clearInterval(interval);
     }, [lockoutRemaining]);
 
-    // PIN kontrolü
-    const checkPin = (enteredPin) => {
-        if (lockoutRemaining > 0) return;
+    // Sunucu taraflı PIN kontrolü (İstemci kodunda açık PIN tutulmaz)
+    const checkPin = async (enteredPin) => {
+        if (lockoutRemaining > 0 || isVerifying) return;
+        setIsVerifying(true);
 
-        if (enteredPin === CORRECT_PIN) {
-            // Başarılı giriş
-            localStorage.setItem('tir_pin_failed_attempts', '0');
-            setFailedAttempts(0);
-            setError('');
-            onUnlock();
-        } else {
-            // Hatalı PIN
+        try {
+            const res = await authFetch('/api/admin-action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'verifyVaultPin',
+                    payload: { pin: enteredPin }
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (res.ok && data.success && data.unlockToken) {
+                localStorage.setItem('tir_pin_failed_attempts', '0');
+                localStorage.removeItem('tir_pin_lockout_until');
+                setFailedAttempts(0);
+                setError('');
+                setPinSessionUnlocked(data.unlockToken);
+                onUnlock(data.unlockToken);
+                return;
+            }
+
             setIsShaking(true);
             setTimeout(() => setIsShaking(false), 500);
             setPin('');
 
-            const newAttempts = failedAttempts + 1;
-            setFailedAttempts(newAttempts);
-            localStorage.setItem('tir_pin_failed_attempts', String(newAttempts));
-
-            if (newAttempts >= MAX_ATTEMPTS) {
-                const lockoutUntil = Math.floor(Date.now() / 1000) + LOCKOUT_SECONDS;
+            if (data.locked || res.status === 429) {
+                const lockSec = Number(data.lockoutRemaining) || LOCKOUT_SECONDS;
+                const lockoutUntil = Math.floor(Date.now() / 1000) + lockSec;
                 localStorage.setItem('tir_pin_lockout_until', String(lockoutUntil));
-                setLockoutRemaining(LOCKOUT_SECONDS);
-                setError(`5 kez hatalı girildi! ${LOCKOUT_SECONDS} saniye kilitlendi.`);
+                localStorage.setItem('tir_pin_failed_attempts', String(MAX_ATTEMPTS));
+                setFailedAttempts(MAX_ATTEMPTS);
+                setLockoutRemaining(lockSec);
+                setError(data.error || `5 kez hatalı girildi! ${lockSec} saniye kilitlendi.`);
             } else {
-                setError(`Hatalı şifre! (Kalan hak: ${MAX_ATTEMPTS - newAttempts})`);
+                const newAttempts = data.remainingAttempts !== undefined
+                    ? MAX_ATTEMPTS - Number(data.remainingAttempts)
+                    : failedAttempts + 1;
+                setFailedAttempts(newAttempts);
+                localStorage.setItem('tir_pin_failed_attempts', String(newAttempts));
+                if (newAttempts >= MAX_ATTEMPTS) {
+                    const lockoutUntil = Math.floor(Date.now() / 1000) + LOCKOUT_SECONDS;
+                    localStorage.setItem('tir_pin_lockout_until', String(lockoutUntil));
+                    setLockoutRemaining(LOCKOUT_SECONDS);
+                    setError(`5 kez hatalı girildi! ${LOCKOUT_SECONDS} saniye kilitlendi.`);
+                } else {
+                    setError(data.error || `Hatalı şifre! (Kalan hak: ${MAX_ATTEMPTS - newAttempts})`);
+                }
             }
+        } catch {
+            setPin('');
+            setError('Doğrulama sunucusuna ulaşılamadı.');
+        } finally {
+            setIsVerifying(false);
         }
     };
 
     const handleKeyPress = (val) => {
-        if (lockoutRemaining > 0) return;
+        if (lockoutRemaining > 0 || isVerifying) return;
 
         if (val === 'C') {
             setPin('');

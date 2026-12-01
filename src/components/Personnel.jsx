@@ -900,9 +900,8 @@ const Personnel = ({ onOpenMenu, isMobile } = {}) => {
 
     const handleDeletePayout = async (payoutId, docId, e) => {
         e.stopPropagation();
-        const isMobileScreen = window.innerWidth < 768;
 
-        if (isMobileScreen || window.confirm(`${docId} numaralı hak ediş kaydını silmek istediğinize emin misiniz? (İlgili seferler ödenmemiş duruma dönecektir)`)) {
+        if (window.confirm(`${docId} numaralı hak ediş kaydını silmek istediğinize emin misiniz? (İlgili seferler ödenmemiş duruma dönecektir)`)) {
             try {
                 const deletedPayout = payouts.find(p => p.id === payoutId);
                 await deletePayout(payoutId);

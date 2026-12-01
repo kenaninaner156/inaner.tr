@@ -1,112 +1,81 @@
-/* eslint-env node */
-import { db, adminAuth as auth } from '../lib/firebaseAdmin.js';
+import { requireApprovedUser, setStrictCors } from '../lib/apiAuth.js';
+import { getCompanyGibCredentials } from '../lib/gibSecrets.js';
 import { EInvoiceApi } from 'e-fatura';
 
 export default async function handler(req, res) {
+    setStrictCors(req, res);
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Sadece POST kabul edilir.' });
     }
 
-    if (!db || !auth) {
-        return res.status(500).json({ error: 'Firebase Admin SDK baslatilamadi.' });
-    }
+    const caller = await requireApprovedUser(req, res, { adminOnly: true });
+    if (!caller) return;
 
-    // 1. Authorization Kontrolü
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Yetkilendirme basligi eksik veya gecersiz formatta.' });
-    }
-
-    const idToken = authHeader.split('Bearer ')[1];
-    let decodedToken;
-
-    try {
-        decodedToken = await auth.verifyIdToken(idToken);
-    } catch (err) {
-        return res.status(401).json({ error: 'Gecersiz veya suresi dolmus ID Token.', details: err.message });
-    }
-
-    const callerUid = decodedToken.uid;
-
-    // 2. Caller Yetki ve Company Kontrolü
-    let callerCompanyId = null;
-    try {
-        const callerDoc = await db.collection('approved_users').doc(callerUid).get();
-        if (callerDoc.exists) {
-            const data = callerDoc.data();
-            callerCompanyId = data.companyId || null;
-        } else {
-            return res.status(403).json({ error: 'Kullanici kaydiniz onayli kullanicilar arasinda bulunamadi.' });
-        }
-    } catch (err) {
-        return res.status(500).json({ error: 'Kullanici yetkisi kontrol edilirken hata olustu.', details: err.message });
-    }
-
+    const callerCompanyId = caller.companyId;
     if (!callerCompanyId) {
-        return res.status(403).json({ error: 'Bagli oldugunuz bir sirket bulunamadi.' });
+        return res.status(403).json({ error: 'Bağlı olduğunuz bir şirket bulunamadı.' });
     }
 
     let api = null;
     try {
-        // 3. GIB Baglanti Bilgilerini Al
-        const docId = callerCompanyId === 'inaner_logistics' ? 'info' : `${callerCompanyId}_info`;
-        const companyDoc = await db.collection('company_data').doc(docId).get();
-        
-        if (!companyDoc.exists) {
-            return res.status(404).json({ error: 'Sirket GIB ayarlari bulunamadi.' });
-        }
-
-        const companyData = companyDoc.data();
-        const gibUsername = companyData.gibUsername;
-        const gibPassword = companyData.gibPassword;
-        const gibTestMode = companyData.gibTestMode ?? true;
+        const { gibUsername, gibPassword, gibTestMode = true } = await getCompanyGibCredentials(callerCompanyId, caller.idToken);
 
         if (!gibUsername || !gibPassword) {
-            return res.status(400).json({ error: 'GIB portal giriş bilgileri (kullanici adi ve sifre) tanimli degil.' });
+            return res.status(400).json({ error: 'GİB portal giriş bilgileri (kullanıcı adı ve şifre) tanımlı değil.' });
         }
 
-        // 4. Oturumu Aç
         api = new EInvoiceApi();
         api.setCredentials({ username: gibUsername, password: gibPassword });
-        api.setTestMode(gibTestMode);
-        
-        await api.initAccessToken();
-        
-        // Return success
-        return res.status(200).json({ success: true, message: "GİB portal oturumu başarıyla sonlandırıldı." });
+        api.setTestMode(Boolean(gibTestMode));
+
+        try {
+            await api.initAccessToken();
+        } catch (loginErr) {
+            // Oturum askıda olsa bile mevcut nesne üzerinden doğrudan logout denemesi yap
+            try { await api.logout(); } catch { /* ignore */ }
+            throw loginErr;
+        }
+
+        // Yanıt gönderilmeden ÖNCE GİB oturumunun kesin olarak sonlandırılmasını bekle (Serverless donma koruması)
+        await api.logout();
+        api = null;
+
+        return res.status(200).json({
+            success: true,
+            message: 'GİB portal oturumu başarıyla sonlandırıldı.'
+        });
     } catch (err) {
-        console.error("GIB Oturum kapatma hatası:", err);
-        
+        console.error('GİB Oturum kapatma hatası:', err);
+
+        if (api) {
+            try { await api.logout(); } catch { /* ignore */ }
+        }
+
         let errorMessage = err.message || 'GİB oturumu sonlandırılırken hata oluştu.';
-        
         if (err.response && err.response.data) {
             const data = err.response.data;
             const messages = data.messages || [];
-            
-            // Check for multiple login warning
-            const hasMultipleLoginMsg = messages.some(msg => {
+
+            const hasMultipleLoginMsg = messages.some((msg) => {
                 const textStr = typeof msg === 'string' ? msg : (msg && (msg.msg || msg.text)) || '';
-                return textStr.toLowerCase().includes('birden fazla') || 
-                       textStr.toLowerCase().includes('ayni anda') || 
-                       textStr.toLowerCase().includes('aynı anda') || 
-                       textStr.toLowerCase().includes('oturum');
+                return (
+                    textStr.toLowerCase().includes('birden fazla') ||
+                    textStr.toLowerCase().includes('ayni anda') ||
+                    textStr.toLowerCase().includes('aynı anda') ||
+                    textStr.toLowerCase().includes('oturum')
+                );
             });
-            
+
             if (hasMultipleLoginMsg) {
-                errorMessage = "GİB e-Arşiv sisteminde aktif bir oturumunuz açık bulunuyor (örneğin tarayıcınızda veya başka bir cihazda). Lütfen diğer oturumu kapatıp 1-2 dakika bekledikten sonra tekrar deneyin.";
+                errorMessage = 'GİB e-Arşiv sisteminde başka bir cihazda/tarayıcıda açık oturum algılandı. Diğer oturumu kapatıp 1-2 dakika bekledikten sonra tekrar deneyin.';
             } else if (messages.length > 0) {
-                errorMessage = messages.map(m => typeof m === 'string' ? m : (m.msg || m.text)).join(' ');
+                errorMessage = messages.map((m) => (typeof m === 'string' ? m : (m.msg || m.text))).join(' ');
             }
         }
-        
+
         return res.status(500).json({ error: errorMessage });
-    } finally {
-        if (api) {
-            try {
-                await api.logout();
-            } catch (logoutErr) {
-                console.warn("Finally blogunda GIB oturumu kapatilirken hata:", logoutErr.message);
-            }
-        }
     }
 }

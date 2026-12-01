@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useRef, useMemo, useCallback } from 'react'
+import { useState, useEffect, useContext, useRef, useMemo, useCallback, Suspense, lazy } from 'react'
 import { DataContext } from './context/DataContext'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -7,24 +7,25 @@ import {
   CreditCard, PieChart, Calendar, Settings, Shield, LogOut, Bell, AlertTriangle, Sun, Moon, Waves, ChevronDown, ChevronUp, User, Building2, Server, Users, Receipt, Landmark, Scale, HardDrive
 } from 'lucide-react'
 import Dashboard from './components/Dashboard'
-import Trips from './components/Trips'
-import Invoices from './components/Invoices'
-import Fuel from './components/Fuel'
-import Maintenance from './components/Maintenance'
-import Payments from './components/Payments'
-import CompanyDebts from './components/CompanyDebts'
-import SettingsPage from './components/Settings'
 import Login from './components/Login'
-import Detaylar from './components/Detaylar'
-import CompanyAdmin from './components/CompanyAdmin'
-import SuperAdmin from './components/SuperAdmin'
 import { useCompany } from './context/CompanyContext'
 import { useTruck } from './context/TruckContext'
 import PremiumLogo from './components/PremiumLogo'
-import MapPage from './components/MapPage'
-import Personnel from './components/Personnel'
-import EArsiv from './components/EArsiv'
-import Drive from './components/Drive'
+
+const Trips = lazy(() => import('./components/Trips'))
+const Invoices = lazy(() => import('./components/Invoices'))
+const Fuel = lazy(() => import('./components/Fuel'))
+const Maintenance = lazy(() => import('./components/Maintenance'))
+const Payments = lazy(() => import('./components/Payments'))
+const CompanyDebts = lazy(() => import('./components/CompanyDebts'))
+const SettingsPage = lazy(() => import('./components/Settings'))
+const Detaylar = lazy(() => import('./components/Detaylar'))
+const CompanyAdmin = lazy(() => import('./components/CompanyAdmin'))
+const SuperAdmin = lazy(() => import('./components/SuperAdmin'))
+const MapPage = lazy(() => import('./components/MapPage'))
+const Personnel = lazy(() => import('./components/Personnel'))
+const EArsiv = lazy(() => import('./components/EArsiv'))
+const Drive = lazy(() => import('./components/Drive'))
 import { sendDiscordAlert } from './services/discordWebhook'
 import { auth, db, messaging } from './services/firebaseConfig'
 import { onMessage } from 'firebase/messaging'
@@ -444,7 +445,7 @@ function App() {
   }
 
   // Belge uyarısı hesapla (Detaylar sekmesi badge) - DataContext'ten gelen verilerle
-  const DOC_WARNINGS = { bandrol: 30, inspection: 45, trailerInspection: 45, insurance: 30, k1: 60, l1: 60, srcBelgesi: 60, odp: 30 }
+  const DOC_WARNINGS = { bandrol: 30, inspection: 45, trailerInspection: 45, insurance: 30, trailerInsurance: 30, k1: 60, l1: 60, srcBelgesi: 60, odp: 30 }
 
   // D1-D8: Belge uyarıları — günde 1 kez Discord'a gönder
   useEffect(() => {
@@ -457,7 +458,8 @@ function App() {
       bandrol: 'Bandrol',
       inspection: 'Çekici Muayene',
       trailerInspection: 'Dorse Muayene',
-      insurance: 'Sigorta',
+      insurance: 'Çekici Kasko',
+      trailerInsurance: 'Dorse Kasko',
       k1: 'K1 Belgesi',
       l1: 'L1 Belgesi',
       srcBelgesi: 'SRC Belgesi',
@@ -949,21 +951,27 @@ function App() {
             } : undefined}
           >
             <div key={activeTab} className={activeTab === 'map' ? 'h-full w-full overflow-hidden' : ['invoices', 'earsiv', 'company_debts', 'personel', 'payments', 'drive', 'dashboard'].includes(activeTab) ? 'page-transition h-full flex flex-col overflow-hidden' : 'page-transition'}>
-              {activeTab === 'dashboard' && <Dashboard onOpenMenu={handleOpenMenu} onNavigate={handleNavigate} isMobile={isMobile} />}
-              {activeTab === 'trips' && <Trips onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'fuel' && <Fuel onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'maintenance' && <Maintenance onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'detaylar' && <Detaylar onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'invoices' && <Invoices onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'drive' && <Drive onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'earsiv' && <EArsiv onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'payments' && <Payments onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'company_debts' && <CompanyDebts onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'personel' && <Personnel onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'settings' && <SettingsPage onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'company_admin' && <CompanyAdmin onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'super_admin' && <SuperAdmin onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
-              {activeTab === 'map' && ['super_admin', 'company_admin', 'admin'].includes(userRole) && <MapPage onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+              <Suspense fallback={
+                <div className="flex-1 min-h-[240px] flex items-center justify-center">
+                  <div className="w-6 h-6 border-2 border-white/15 border-t-amber-400 rounded-full animate-spin" />
+                </div>
+              }>
+                {activeTab === 'dashboard' && <Dashboard onOpenMenu={handleOpenMenu} onNavigate={handleNavigate} isMobile={isMobile} />}
+                {activeTab === 'trips' && <Trips onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'fuel' && <Fuel onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'maintenance' && <Maintenance onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'detaylar' && <Detaylar onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'invoices' && <Invoices onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'drive' && <Drive onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'earsiv' && <EArsiv onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'payments' && <Payments onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'company_debts' && <CompanyDebts onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'personel' && <Personnel onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'settings' && <SettingsPage onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'company_admin' && <CompanyAdmin onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'super_admin' && <SuperAdmin onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+                {activeTab === 'map' && ['super_admin', 'company_admin', 'admin'].includes(userRole) && <MapPage onOpenMenu={handleOpenMenu} isMobile={isMobile} />}
+              </Suspense>
             </div>
           </div>
         </div>

@@ -165,11 +165,15 @@ const Dashboard = ({ onOpenMenu, onNavigate, isMobile } = {}) => {
         allCompanyTrips = [], 
         allCompanyFuelRecords = [], 
         maintenanceRecords = [], 
+        allCompanyMaintenance = [],
         paymentRecords = [], 
+        allCompanyPayments = [],
         penalties = [], 
+        allCompanyPenalties = [],
         dailyNotes, 
         updateDailyNote, 
-        currentSession 
+        currentSession,
+        isDataLoading
     } = useContext(DataContext);
     const { trucks = [], activeTruckId } = useTruck();
 
@@ -220,6 +224,35 @@ const Dashboard = ({ onOpenMenu, onNavigate, isMobile } = {}) => {
     });
 
     const [isAllTime, setIsAllTime] = useState(false);
+    const userChangedMonthRef = useRef(false);
+    const initialMonthSyncedRef = useRef(false);
+
+    // İlk veritabanı yüklemesi tamamlandığında mevcut ayın sefer sayısını tekrar değerlendir (F5 sonrası yanlışlıkla geçen ayda kalmayı önler)
+    useEffect(() => {
+        if (isDataLoading || initialMonthSyncedRef.current) return;
+        const sampleTrips = (allCompanyTrips && allCompanyTrips.length > 0) ? allCompanyTrips : trips;
+        if (!sampleTrips || sampleTrips.length === 0) return;
+
+        initialMonthSyncedRef.current = true;
+        if (userChangedMonthRef.current) return;
+
+        const curNow = new Date();
+        const tMonth = curNow.getMonth();
+        const tYear = curNow.getFullYear();
+        const curTrips = sampleTrips.filter(t => {
+            if (t.deleted || !t.date) return false;
+            const d = new Date(t.date);
+            return d.getFullYear() === tYear && d.getMonth() === tMonth;
+        }).length;
+
+        if (curTrips >= 5) {
+            setSelectedMonth(tMonth);
+            setSelectedYear(tYear);
+        } else {
+            setSelectedMonth(tMonth === 0 ? 11 : tMonth - 1);
+            setSelectedYear(tMonth === 0 ? tYear - 1 : tYear);
+        }
+    }, [isDataLoading, allCompanyTrips, trips]);
     const [activeThemeId, setActiveThemeId] = useState('violet');
     const activeTheme = CHART_THEMES[activeThemeId] || CHART_THEMES.violet;
     const [liveDieselPrice, setLiveDieselPrice] = useState(null);
@@ -428,8 +461,8 @@ const Dashboard = ({ onOpenMenu, onNavigate, isMobile } = {}) => {
         return 44.85;
     }, [liveDieselPrice, effectiveFuel]);
 
-    const goToPrev = () => { setIsAllTime(false); if (selectedMonth === 0) { setSelectedMonth(11); setSelectedYear(y => y - 1); } else setSelectedMonth(m => m - 1); };
-    const goToNext = () => { setIsAllTime(false); if (selectedMonth === 11) { setSelectedMonth(0); setSelectedYear(y => y + 1); } else setSelectedMonth(m => m + 1); };
+    const goToPrev = () => { userChangedMonthRef.current = true; setIsAllTime(false); if (selectedMonth === 0) { setSelectedMonth(11); setSelectedYear(y => y - 1); } else setSelectedMonth(m => m - 1); };
+    const goToNext = () => { userChangedMonthRef.current = true; setIsAllTime(false); if (selectedMonth === 11) { setSelectedMonth(0); setSelectedYear(y => y + 1); } else setSelectedMonth(m => m + 1); };
 
     // --- Grafik verisi (Mekanik Yenilikler) ---
     const prevChartDataRef = useRef(null);
@@ -1199,16 +1232,16 @@ const Dashboard = ({ onOpenMenu, onNavigate, isMobile } = {}) => {
                 )}
             </div>
  
-            {/* Kâr/Zarar Analizi Modalı */}
+            {/* Kâr/Zarar Analizi Modalı (Gelir tüm filoyu kapsadığı için giderler de tüm filo ile eşitlenir) */}
             <ProfitAnalysisModal 
                 isOpen={isProfitModalOpen} 
                 onClose={() => setIsProfitModalOpen(false)} 
                 data={{ 
                     invoices: effectiveInvoices, 
                     fuelRecords: (allCompanyFuelRecords && allCompanyFuelRecords.length > 0) ? allCompanyFuelRecords : effectiveFuel, 
-                    maintenanceRecords: maintenanceRecords, 
-                    paymentRecords, 
-                    penalties: penalties
+                    maintenanceRecords: (allCompanyMaintenance && allCompanyMaintenance.length > 0) ? allCompanyMaintenance : maintenanceRecords, 
+                    paymentRecords: (allCompanyPayments && allCompanyPayments.length > 0) ? allCompanyPayments : paymentRecords, 
+                    penalties: (allCompanyPenalties && allCompanyPenalties.length > 0) ? allCompanyPenalties : penalties
                 }} 
             />
 

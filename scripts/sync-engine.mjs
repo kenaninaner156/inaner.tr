@@ -13,6 +13,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
+import { execFileSync } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,8 +49,9 @@ function loadEnv() {
 }
 loadEnv();
 
-// Koleksiyon Listesi
+// Koleksiyon Listesi (Eksiksiz 28 Koleksiyon)
 const COLLECTIONS = [
+    'companies',
     'trips',
     'fuel',
     'maintenance',
@@ -57,6 +59,8 @@ const COLLECTIONS = [
     'payments',
     'penalties',
     'invoices',
+    'loans',
+    'open_debts',
     'payouts',
     'spare_parts',
     'mechanics',
@@ -73,8 +77,10 @@ const COLLECTIONS = [
     'personnel',
     'approved_users',
     'pending_users',
+    'admin_logs',
     'live_positions',
-    'daily_routes'
+    'daily_routes',
+    'truck_routes'
 ];
 
 // Hedef Dizin Belirleme
@@ -230,42 +236,84 @@ async function runSync() {
         }
     }
 
-    // B. Token Refresh & REST API (kenan@inaner.com Admin Session)
+    // B. Token Refresh & REST API (Windows DPAPI Şifreli Kasa + Ortam Değişkeni Desteği)
     if (!db) {
-        const refreshTokenPath = path.join(PROJECT_ROOT, 'firebase_refresh_token.txt');
-        if (fs.existsSync(refreshTokenPath)) {
-            const refreshToken = fs.readFileSync(refreshTokenPath, 'utf8').trim();
-            if (refreshToken) {
-                try {
-                    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${apiKey}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`
-                    });
-                    if (res.ok) {
-                        const tokenData = await res.json();
-                        restToken = tokenData.id_token || tokenData.access_token;
-                        fs.writeFileSync(path.join(PROJECT_ROOT, 'firebase_access_token.txt'), restToken);
-                        authMode = 'REST_API_TOKEN_REFRESH';
-                        console.log(`Kimlik Doğrulama: SecureToken API Yenilendi (Super Admin REST Oturumu)`);
-                    } else {
-                        console.warn(`SecureToken yenileme yanıtı: HTTP ${res.status}`);
+        let refreshToken = (process.env.FIREBASE_BACKUP_REFRESH_TOKEN || '').trim();
+        const vaultDir = path.join(process.env.LOCALAPPDATA || process.env.USERPROFILE || PROJECT_ROOT, 'InanerLogistics', 'secrets');
+        const dpapiTokenPath = path.join(vaultDir, 'refresh_token.dpapi');
+        const legacyRefreshPath = path.join(PROJECT_ROOT, 'firebase_refresh_token.txt');
+        const legacyAccessPath = path.join(PROJECT_ROOT, 'firebase_access_token.txt');
+
+        // 1. Düz metin firebase_refresh_token.txt varsa Windows DPAPI ile şifreli kullanıcı kasasına taşı
+        if (!refreshToken && process.platform === 'win32' && fs.existsSync(legacyRefreshPath)) {
+            try {
+                const rawLegacy = fs.readFileSync(legacyRefreshPath, 'utf8').trim();
+                if (rawLegacy) {
+                    fs.mkdirSync(vaultDir, { recursive: true });
+                    execFileSync('powershell.exe', [
+                        '-NoProfile',
+                        '-NonInteractive',
+                        '-Command',
+                        `$plain = [System.IO.File]::ReadAllText('${legacyRefreshPath.replace(/'/g, "''")}').Trim(); $sec = ConvertTo-SecureString $plain -AsPlainText -Force; $enc = ConvertFrom-SecureString $sec; [System.IO.File]::WriteAllText('${dpapiTokenPath.replace(/'/g, "''")}', $enc)`
+                    ], { stdio: 'ignore' });
+
+                    const verifyDecrypted = execFileSync('powershell.exe', [
+                        '-NoProfile',
+                        '-NonInteractive',
+                        '-Command',
+                        `$enc = [System.IO.File]::ReadAllText('${dpapiTokenPath.replace(/'/g, "''")}').Trim(); $sec = ConvertTo-SecureString $enc; [System.Runtime.InteropServices.Marshal]::PtrToStringAuto([System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))`
+                    ], { encoding: 'utf8' }).trim();
+
+                    if (verifyDecrypted === rawLegacy) {
+                        refreshToken = verifyDecrypted;
+                        try { fs.unlinkSync(legacyRefreshPath); } catch (_) {}
+                        try { if (fs.existsSync(legacyAccessPath)) fs.unlinkSync(legacyAccessPath); } catch (_) {}
+                        console.log('Güvenlik: Düz metin yenileme anahtarı Windows DPAPI şifreli kasasına taşındı.');
                     }
-                } catch (e) {
-                    console.warn(`SecureToken yenileme hatası: ${e.message}`);
                 }
+            } catch (_) {
+                // Taşıma başarısız olursa mevcut dosyadan okumaya devam et
             }
         }
 
-        // Access token doğrudan var mı?
-        if (!restToken) {
-            const accessTokenPath = path.join(PROJECT_ROOT, 'firebase_access_token.txt');
-            if (fs.existsSync(accessTokenPath)) {
-                restToken = fs.readFileSync(accessTokenPath, 'utf8').trim();
-                if (restToken) {
-                    authMode = 'REST_API_CACHED_TOKEN';
-                    console.log(`Kimlik Doğrulama: Mevcut Access Token Kullanılıyor`);
+        // 2. DPAPI şifreli kasadan oku
+        if (!refreshToken && process.platform === 'win32' && fs.existsSync(dpapiTokenPath)) {
+            try {
+                refreshToken = execFileSync('powershell.exe', [
+                    '-NoProfile',
+                    '-NonInteractive',
+                    '-Command',
+                    `$enc = [System.IO.File]::ReadAllText('${dpapiTokenPath.replace(/'/g, "''")}').Trim(); $sec = ConvertTo-SecureString $enc; [System.Runtime.InteropServices.Marshal]::PtrToStringAuto([System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))`
+                ], { encoding: 'utf8' }).trim();
+            } catch (e) {
+                console.warn(`DPAPI anahtar çözme uyarısı: ${e.message}`);
+            }
+        }
+
+        // 3. Yedek: Hala düz metin dosya mevcutsa oku
+        if (!refreshToken && fs.existsSync(legacyRefreshPath)) {
+            refreshToken = fs.readFileSync(legacyRefreshPath, 'utf8').trim();
+        }
+
+        if (refreshToken) {
+            try {
+                const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`
+                });
+                if (res.ok) {
+                    const tokenData = await res.json();
+                    restToken = tokenData.id_token || tokenData.access_token;
+                    // Geçici access_token diske düz metin yazılmaz; yalnızca RAM üzerinde tutulur
+                    try { if (fs.existsSync(legacyAccessPath)) fs.unlinkSync(legacyAccessPath); } catch (_) {}
+                    authMode = 'REST_API_TOKEN_REFRESH_DPAPI';
+                    console.log(`Kimlik Doğrulama: SecureToken API Yenilendi (Şifreli Kasa Oturumu)`);
+                } else {
+                    console.warn(`SecureToken yenileme yanıtı: HTTP ${res.status}`);
                 }
+            } catch (e) {
+                console.warn(`SecureToken yenileme hatası: ${e.message}`);
             }
         }
     }
@@ -314,11 +362,14 @@ async function runSync() {
     const mediaQueue = [];
     const stats = {
         collections: {},
+        byCompany: {},
         totalRecords: 0,
         mediaTotal: 0,
         mediaDownloaded: 0,
         mediaSkipped: 0,
         mediaFailed: 0,
+        pdfCount: 0,
+        dailyRoutesSizeMB: '0.0',
         totalBytes: 0
     };
 
@@ -388,6 +439,67 @@ async function fetchCollectionViaRest(projectId, colName, token, maxLimit = 0) {
     return docs;
 }
 
+// Firestore REST StructuredQuery ile En Güncel Kayıtları Çekme (Tarih sıralı artımlı telemetri için)
+async function fetchRecentViaStructuredQuery(projectId, colName, orderField, limitCount, token) {
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`;
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const body = {
+        structuredQuery: {
+            from: [{ collectionId: colName }],
+            orderBy: [{ field: { fieldPath: orderField }, direction: 'DESCENDING' }],
+            limit: limitCount
+        }
+    };
+
+    const res = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+        // Alan indeksi yoksa standart çekime geri dön
+        return fetchCollectionViaRest(projectId, colName, token, limitCount);
+    }
+
+    const rows = await res.json();
+    const docs = [];
+    if (Array.isArray(rows)) {
+        for (const row of rows) {
+            if (!row.document) continue;
+            const id = row.document.name.split('/').pop();
+            const fields = row.document.fields || {};
+            const clean = { id };
+            for (const [k, v] of Object.entries(fields)) {
+                clean[k] = decodeFirestoreValue(v);
+            }
+            docs.push(clean);
+        }
+    }
+    return docs;
+}
+
+// Çevrimdışı çalışma için indirilen bulut medya bağlantılarını yerel /media/... yoluna dönüştür
+function rewriteMediaUrlsForOffline(node, urlMap) {
+    if (node === null || node === undefined) return node;
+    if (typeof node === 'string') {
+        return urlMap.get(node) || node;
+    }
+    if (Array.isArray(node)) {
+        return node.map(item => rewriteMediaUrlsForOffline(item, urlMap));
+    }
+    if (typeof node === 'object') {
+        const copy = {};
+        for (const [k, v] of Object.entries(node)) {
+            copy[k] = rewriteMediaUrlsForOffline(v, urlMap);
+        }
+        return copy;
+    }
+    return node;
+}
+
 // Yerel mevcut yedek verisini guvenle oku (Veri kaybini onleme ve inkremental birlestirme)
 function loadLocalCollection(baseDir, colName) {
     const candidates = [
@@ -441,23 +553,28 @@ function loadLocalCollection(baseDir, colName) {
 
         try {
             let docs = [];
-            // Buyuk ve statik gunluk telemetri koleksiyonlari icin akilli inkremental kontrol
-            const isHistoricalTelemetry = (colName === 'daily_routes' || colName === 'vehicle_daily_stats');
-            
-            if (isHistoricalTelemetry && existingDocs.length > 0 && !isFullSync) {
-                // Sadece en son sayfayi cekip yerel gecmisle birlestir (Yuzlerce gereksiz read tasarrufu)
+            // Buyuk tarihsel telemetri koleksiyonlari icin ZAMAN SIRALI (en yeni kayitlar) akilli artimli cekim
+            const telemetryConfig = {
+                daily_routes: { field: 'updatedAt', limit: 60 },
+                vehicle_daily_stats: { field: 'date', limit: 60 },
+                truck_routes: { field: 'timestamp', limit: 200 }
+            };
+            const teleCfg = telemetryConfig[colName];
+            const useIncrementalMerge = Boolean(teleCfg && existingDocs.length > 0 && !isFullSync);
+
+            if (useIncrementalMerge) {
                 if (restToken) {
-                    docs = await fetchCollectionViaRest(projectId, colName, restToken, 40);
+                    docs = await fetchRecentViaStructuredQuery(projectId, colName, teleCfg.field, teleCfg.limit, restToken);
                 } else if (authMode === 'SERVICE_ACCOUNT') {
-                    const snap = await db.collection(colName).limit(40).get();
+                    const snap = await db.collection(colName).orderBy(teleCfg.field, 'desc').limit(teleCfg.limit).get();
                     snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
                 } else {
-                    const { collection, getDocs, limit, query } = await import('firebase/firestore');
-                    const snap = await getDocs(query(collection(db, colName), limit(40)));
+                    const { collection, getDocs, limit, orderBy, query } = await import('firebase/firestore');
+                    const snap = await getDocs(query(collection(db, colName), orderBy(teleCfg.field, 'desc'), limit(teleCfg.limit)));
                     snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
                 }
             } else {
-                // Standart koleksiyonlar
+                // Standart koleksiyonlar: Tam anlık görüntü çekilir (Silinen kayıtlar yedekten de temizlenir)
                 if (authMode === 'SERVICE_ACCOUNT') {
                     const snap = await db.collection(colName).get();
                     snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
@@ -472,23 +589,39 @@ function loadLocalCollection(baseDir, colName) {
 
             totalReadsThisRun += docs.length;
 
-            // Inkremental Birlestirme (Yerel kayitlar ile Firestore'dan yeni gelenleri merge et)
-            const docMap = new Map();
-            existingDocs.forEach(d => { if (d.id) docMap.set(d.id, d); });
-            docs.forEach(d => { if (d.id) docMap.set(d.id, d); });
-            const finalDocs = Array.from(docMap.values());
+            let finalDocs = [];
+            if (useIncrementalMerge) {
+                // Sadece tarihsel GPS/telemetri koleksiyonlarında yerel geçmiş ile yeni günler birleştirilir
+                const docMap = new Map();
+                existingDocs.forEach(d => { if (d.id) docMap.set(d.id, d); });
+                docs.forEach(d => { if (d.id) docMap.set(d.id, d); });
+                finalDocs = Array.from(docMap.values());
+            } else {
+                // Tam çekilen koleksiyonlarda canlı veritabanı birebir yansıtılır (silinen kayıtlar hortlamaz)
+                finalDocs = docs;
+            }
 
             allData[colName] = finalDocs;
             stats.collections[colName] = finalDocs.length;
             stats.totalRecords += finalDocs.length;
 
-            // Medya URL'lerini cikar
-            const foundUrls = extractMediaUrls(docs);
+            // Şirket bazlı gerçek kayıt dağılımını hesapla (Drive Senkron Matrisi için)
+            for (const rec of finalDocs) {
+                if (rec && rec.deleted) continue;
+                const cId = rec?.companyId || (colName === 'daily_routes' || colName === 'live_positions' || colName === 'truck_routes' ? 'inaner_logistics' : null);
+                if (cId) {
+                    if (!stats.byCompany[cId]) stats.byCompany[cId] = {};
+                    stats.byCompany[cId][colName] = (stats.byCompany[cId][colName] || 0) + 1;
+                }
+            }
+
+            // Medya URL'lerini cikar (tüm aktif kayıtlardan yerel eşleştirme üretmek için finalDocs taranır)
+            const foundUrls = extractMediaUrls(finalDocs);
             foundUrls.forEach(item => {
                 mediaQueue.push({ collection: colName, ...item });
             });
 
-            console.log(`OK (${String(finalDocs.length).padStart(4)} kayit, ${docs.length} yeni/guncel)`);
+            console.log(`OK (${String(finalDocs.length).padStart(4)} kayit, ${docs.length} okunan)`);
         } catch (err) {
             const errStr = String(err?.message || err);
             const isQuota = errStr.includes('429') || errStr.includes('Quota') || errStr.includes('RESOURCE_EXHAUSTED');
@@ -538,6 +671,9 @@ function loadLocalCollection(baseDir, colName) {
     stats.mediaTotal = uniqueMedia.size;
     console.log(`   Benzersiz Dosya Sayısı: ${stats.mediaTotal}`);
 
+    // Bulut URL -> Yerel Çevrimdışı Medya Yolu eşleme tablosu
+    const offlineMediaUrlMap = new Map();
+
     // Medya indirme dizin yapısı
     for (const [url, item] of uniqueMedia.entries()) {
         try {
@@ -545,6 +681,7 @@ function loadLocalCollection(baseDir, colName) {
             let ext = path.extname(urlObj.pathname) || '.jpg';
             if (!ext.startsWith('.')) ext = '.' + ext;
             if (url.includes('/raw/upload/') && !ext) ext = '.pdf';
+            if (ext.toLowerCase() === '.pdf') stats.pdfCount++;
 
             // Hash bazlı deterministik güvenli dosya adı
             const urlHash = crypto.createHash('sha256').update(url).digest('hex').slice(0, 16);
@@ -553,10 +690,12 @@ function loadLocalCollection(baseDir, colName) {
             
             const categoryFolder = path.join(mediaDir, item.collection);
             const filePath = path.join(categoryFolder, safeFileName);
+            const localWebMediaPath = `/media/${item.collection}/${safeFileName}`;
 
             // Dosya zaten varsa ve boyutu > 0 ise atla (İnkremental)
             if (fs.existsSync(filePath) && fs.statSync(filePath).size > 0) {
                 stats.mediaSkipped++;
+                offlineMediaUrlMap.set(url, localWebMediaPath);
                 continue;
             }
 
@@ -565,15 +704,29 @@ function loadLocalCollection(baseDir, colName) {
             if (dl.success) {
                 stats.mediaDownloaded++;
                 stats.totalBytes += dl.size;
+                offlineMediaUrlMap.set(url, localWebMediaPath);
                 console.log(`OK (${(dl.size / 1024).toFixed(1)} KB)`);
             } else {
                 stats.mediaFailed++;
                 console.log(`HATA (${dl.error})`);
             }
-        } catch (e) {
+        } catch {
             stats.mediaFailed++;
         }
     }
+
+    // Gerçek daily_routes dosya boyutunu ve gömülü PDF sayısını hesapla
+    try {
+        const drPath = path.join(databaseLatestDir, 'daily_routes.json');
+        if (fs.existsSync(drPath)) {
+            stats.dailyRoutesSizeMB = (fs.statSync(drPath).size / (1024 * 1024)).toFixed(1);
+        }
+        for (const inv of (allData.invoices || [])) {
+            if (Array.isArray(inv.files)) {
+                stats.pdfCount += inv.files.length;
+            }
+        }
+    } catch { /* ignore */ }
 
     console.log("--------------------------------------------------");
     console.log("3. Çevrimdışı Görüntüleyici (Offline Dashboard) Güncelleniyor...");
@@ -599,15 +752,24 @@ function loadLocalCollection(baseDir, colName) {
         authMode: authMode,
         quotaExceeded: quotaExceeded,
         totalRecords: stats.totalRecords,
-        collections: stats.collections
+        collections: stats.collections,
+        byCompany: stats.byCompany
     };
     fs.writeFileSync(path.join(latestDir, 'last_sync.json'), JSON.stringify(syncMeta, null, 2));
 
-    // 4. Çevrimdışı Bellek Dosyası (offline-data.js) Oluştur
-    // Tarayıcıların file:// güvenlik engelini aşmak için veriyi doğrudan script değişkeni olarak sunar
-    const offlineJsContent = `window.__INANER_OFFLINE_DB__ = ${consolidatedJson};\nconsole.log("[İnaner.tr] Çevrimdışı veritabanı başarıyla belleğe yüklendi.");\n`;
+    // 4. Çevrimdışı Bellek Dosyası (offline-data.js) Oluştur — Bulut URL'lerini yerel /media/... yollarına yönlendirir
+    const offlineDataClone = rewriteMediaUrlsForOffline(allData, offlineMediaUrlMap);
+    const offlineConsolidatedJson = JSON.stringify(offlineDataClone);
+    const offlineJsContent = `window.__INANER_OFFLINE_DB__ = ${offlineConsolidatedJson};\nwindow.__INANER_OFFLINE_MANIFEST__ = ${JSON.stringify(manifest)};\nconsole.log("[İnaner.tr] Çevrimdışı veritabanı başarıyla belleğe yüklendi.");\n`;
     fs.writeFileSync(path.join(latestDir, 'offline-data.js'), offlineJsContent);
     fs.writeFileSync(path.join(snapshotDir, 'offline-data.js'), offlineJsContent);
+
+    // Bağımsız Kurtarma Masasını (offline-viewer.html) her zaman latest/index.html ve Backup/index.html olarak yaz
+    const viewerHtmlSource = path.join(__dirname, 'offline-viewer.html');
+    if (fs.existsSync(viewerHtmlSource)) {
+        fs.copyFileSync(viewerHtmlSource, path.join(baseDest, 'index.html'));
+        fs.copyFileSync(viewerHtmlSource, path.join(latestDir, 'index.html'));
+    }
 
     // 5. Orijinal React Web Sitesini (dist) Sürücüye Dağıt (.webapp Gizli Sistem Klasörü)
     const distDir = path.join(PROJECT_ROOT, 'dist');
@@ -617,7 +779,6 @@ function loadLocalCollection(baseDir, colName) {
         console.log("--------------------------------------------------");
         console.log("4. Orijinal Web Sitesi Sürücüye Dağıtılıyor (dist -> Backup/.webapp)...");
 
-        // Dizin kopyalama yardımcı fonksiyonu
         const copyDirRecursive = (src, dest) => {
             if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
             const entries = fs.readdirSync(src, { withFileTypes: true });
@@ -632,21 +793,23 @@ function loadLocalCollection(baseDir, colName) {
             }
         };
 
-        // Web App dizini Backup içindeki gizli .webapp klasörüdür (Kök dizin asla kirletilmez)
         const webAppDir = path.join(baseDest, '.webapp');
+        // Eski derlemelerden kalan ölü hash'li JS/CSS paketlerini temizle (USB disk şişmesini önler)
+        const webAppAssetsDir = path.join(webAppDir, 'assets');
+        if (fs.existsSync(webAppAssetsDir)) {
+            try { fs.rmSync(webAppAssetsDir, { recursive: true, force: true }); } catch { /* ignore */ }
+        }
+
         copyDirRecursive(distDir, webAppDir);
         fs.writeFileSync(path.join(webAppDir, 'offline-data.js'), offlineJsContent);
 
-        // index.html'in içine offline-data.js scriptini enjekte et
         let htmlContent = fs.readFileSync(distIndexHtml, 'utf-8');
         if (!htmlContent.includes('offline-data.js')) {
             htmlContent = htmlContent.replace('<head>', '<head>\n    <script src="./offline-data.js"></script>');
         }
 
         fs.writeFileSync(path.join(webAppDir, 'index.html'), htmlContent);
-        fs.writeFileSync(path.join(latestDir, 'index.html'), htmlContent);
 
-        // server.mjs ve start_silent.vbs dosyalarını .webapp içine kopyala
         const serverMjsSrc = path.join(__dirname, 'server.mjs');
         const startSilentSrc = path.join(__dirname, 'start_silent.vbs');
         if (fs.existsSync(serverMjsSrc)) {
@@ -656,14 +819,7 @@ function loadLocalCollection(baseDir, colName) {
             fs.copyFileSync(startSilentSrc, path.join(webAppDir, 'start_silent.vbs'));
         }
 
-        console.log(`   ✓ Orijinal React Web Arayüzü ${webAppDir} gizli sistem klasörüne kuruldu.`);
-    } else {
-        // Fallback: dist henüz derlenmemişse basit görüntüleyiciyi kopyala
-        const viewerHtmlSource = path.join(__dirname, 'offline-viewer.html');
-        if (fs.existsSync(viewerHtmlSource)) {
-            fs.copyFileSync(viewerHtmlSource, path.join(baseDest, 'index.html'));
-            fs.copyFileSync(viewerHtmlSource, path.join(latestDir, 'index.html'));
-        }
+        console.log(`   [OK] Orijinal React Web Arayüzü ${webAppDir} gizli sistem klasörüne kuruldu.`);
     }
 
     // 6. Eski Snapshot'ları Temizle (Disk Tasarrufu: En son 3 snapshot tutulur)

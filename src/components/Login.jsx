@@ -31,28 +31,31 @@ const Login = () => {
             const advancedMeta = await getDeviceFingerprint();
             visitorPresenceId = 'guest_' + advancedMeta.fingerprintId;
 
-            // Canlı Presence Kaydı (Misafir Radarı)
-            try {
-                await setDoc(doc(db, 'presence', visitorPresenceId), {
-                    username: 'Misafir',
-                    role: 'misafir',
-                    ip: advancedMeta.ip,
-                    location: advancedMeta.location,
-                    device: advancedMeta.device,
-                    deviceType: advancedMeta.deviceType,
-                    fingerprintId: advancedMeta.fingerprintId,
-                    vpnRisk: advancedMeta.vpnRisk,
-                    incognitoRisk: advancedMeta.incognitoRisk,
-                    lastActive: new Date().toISOString(),
-                    sessionStart: new Date().toISOString()
-                });
+            // Canlı Presence Kaydı yalnızca oturumu açık kullanıcı varsa yazılır (Oturumsuz PERMISSION_DENIED hatalarını önler)
+            if (auth.currentUser) {
+                try {
+                    await setDoc(doc(db, 'presence', visitorPresenceId), {
+                        username: 'Misafir',
+                        role: 'misafir',
+                        ip: advancedMeta.ip,
+                        location: advancedMeta.location,
+                        device: advancedMeta.device,
+                        deviceType: advancedMeta.deviceType,
+                        fingerprintId: advancedMeta.fingerprintId,
+                        vpnRisk: advancedMeta.vpnRisk,
+                        incognitoRisk: advancedMeta.incognitoRisk,
+                        lastActive: new Date().toISOString(),
+                        sessionStart: new Date().toISOString()
+                    });
 
-                presenceInterval = setInterval(() => {
-                    setDoc(doc(db, 'presence', visitorPresenceId), {
-                        lastActive: new Date().toISOString()
-                    }, { merge: true }).catch(() => {});
-                }, 60000);
-            } catch { /* Presence error */ }
+                    presenceInterval = setInterval(() => {
+                        if (!auth.currentUser) return;
+                        setDoc(doc(db, 'presence', visitorPresenceId), {
+                            lastActive: new Date().toISOString()
+                        }, { merge: true }).catch(() => {});
+                    }, 60000);
+                } catch { /* Presence error */ }
+            }
 
             if (sessionStorage.getItem('tir_visited')) return;
             sessionStorage.setItem('tir_visited', 'true');
@@ -381,7 +384,7 @@ const Login = () => {
                 }}
             >
                 <div style={{ background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(16px)' }}
-                    className="rounded-2xl p-5 shadow-2xl relative overflow-hidden">
+                    className="rounded-2xl p-5 shadow-2xl relative overflow-x-hidden overflow-y-auto max-h-[85vh]">
 
                     <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
 

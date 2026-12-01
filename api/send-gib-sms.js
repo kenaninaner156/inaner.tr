@@ -1,55 +1,27 @@
-import { db, adminAuth } from '../lib/firebaseAdmin.js';
+import { requireApprovedUser, setStrictCors } from '../lib/apiAuth.js';
+import { getCompanyGibCredentials } from '../lib/gibSecrets.js';
 import { EInvoiceApi } from 'e-fatura';
 
 export default async function handler(req, res) {
+    setStrictCors(req, res);
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
-    const token = authHeader.split('Bearer ')[1];
+    const caller = await requireApprovedUser(req, res, { adminOnly: true });
+    if (!caller) return;
 
-    let decodedToken;
-    try {
-        decodedToken = await adminAuth.verifyIdToken(token);
-    } catch (err) {
-        return res.status(401).json({ error: 'Gecersiz veya suresi dolmus ID Token.', details: err.message });
-    }
-
-    const callerUid = decodedToken.uid;
-
-    let callerCompanyId = null;
-    try {
-        const callerDoc = await db.collection('approved_users').doc(callerUid).get();
-        if (callerDoc.exists) {
-            const data = callerDoc.data();
-            callerCompanyId = data.companyId || null;
-        } else {
-            return res.status(403).json({ error: 'Kullanici kaydiniz onayli kullanicilar arasinda bulunamadi.' });
-        }
-    } catch (err) {
-        return res.status(500).json({ error: 'Kullanici yetkisi kontrol edilirken hata olustu.', details: err.message });
-    }
-
+    const callerCompanyId = caller.companyId;
     if (!callerCompanyId) {
         return res.status(403).json({ error: 'Bagli oldugunuz bir sirket bulunamadi. Islem yapilamaz.' });
     }
 
     let api = null;
     try {
-        const companySettingsDocId = callerCompanyId === 'inaner_logistics' ? 'info' : `${callerCompanyId}_info`;
-        const settingsDoc = await db.collection('company_data').doc(companySettingsDocId).get();
-        if (!settingsDoc.exists) {
-            return res.status(404).json({ error: 'Sirket GIB ayarlari bulunamadi.' });
-        }
-
-        const settingsData = settingsDoc.data();
-        const gibUsername = settingsData.gibUsername;
-        const gibPassword = settingsData.gibPassword;
-        const gibTestMode = settingsData.gibTestMode || false;
+        const { gibUsername, gibPassword, gibTestMode = false } = await getCompanyGibCredentials(callerCompanyId, caller.idToken);
 
         if (!gibUsername || !gibPassword) {
             return res.status(400).json({ error: 'Sirketinizin GIB portal bilgileri (Kullanici Adi / Sifre) eksik.' });

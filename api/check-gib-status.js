@@ -1,27 +1,31 @@
-/* eslint-env node */
-import { db } from '../lib/firebaseAdmin.js';
 import { EInvoiceApi } from 'e-fatura';
+import { requireApprovedUser, setStrictCors } from '../lib/apiAuth.js';
+import { getCompanyGibCredentials } from '../lib/gibSecrets.js';
 
 export default async function handler(req, res) {
+    setStrictCors(req, res);
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+
+    const caller = await requireApprovedUser(req, res);
+    if (!caller) return;
+
     const startTime = Date.now();
+    let api = null;
     try {
-        let username = req.body?.gibUsername || req.query?.gibUsername;
-        let password = req.body?.gibPassword || req.query?.gibPassword;
-        let testMode = req.body?.gibTestMode !== undefined ? req.body.gibTestMode : (req.query?.gibTestMode !== undefined ? req.query.gibTestMode === 'true' : undefined);
+        const isCallerAdmin = ['super_admin', 'company_admin', 'admin'].includes(caller.role);
+        let username = isCallerAdmin ? (req.body?.gibUsername || req.query?.gibUsername) : undefined;
+        let password = isCallerAdmin ? (req.body?.gibPassword || req.query?.gibPassword) : undefined;
+        let testMode = req.body?.gibTestMode !== undefined
+            ? req.body.gibTestMode
+            : (req.query?.gibTestMode !== undefined ? req.query.gibTestMode === 'true' : undefined);
 
         if (!username || !password) {
-            if (db) {
-                try {
-                    const docId = 'info';
-                    const companyDoc = await db.collection('company_data').doc(docId).get();
-                    const data = companyDoc.exists ? companyDoc.data() : {};
-                    username = username || data.gibUsername;
-                    password = password || data.gibPassword;
-                    if (testMode === undefined) testMode = data.gibTestMode ?? false;
-                } catch (dbErr) {
-                    console.warn("Db fallback error:", dbErr.message);
-                }
-            }
+            const creds = await getCompanyGibCredentials(caller.companyId || 'inaner_logistics', caller.idToken);
+            username = username || creds.gibUsername;
+            password = password || creds.gibPassword;
+            if (testMode === undefined) testMode = creds.gibTestMode;
         }
         if (testMode === undefined) testMode = false;
 
@@ -35,41 +39,39 @@ export default async function handler(req, res) {
             });
         }
 
-        let api = new EInvoiceApi();
+        api = new EInvoiceApi();
         api.setCredentials({ username, password });
-        api.setTestMode(testMode);
+        api.setTestMode(Boolean(testMode));
 
-        // Quick login token handshake with timeout
         await api.initAccessToken();
         const latencyMs = Date.now() - startTime;
 
-        let healthStatus = 'optimal'; // 🟢 Aktif (< 2.5s)
+        let healthStatus = 'optimal';
         if (latencyMs > 3500) {
-            healthStatus = 'slow'; // 🟡 Yoğun / Gecikmeli (> 3.5s)
+            healthStatus = 'slow';
         }
-
-        // Anında oturumu kapat (Arkada açık oturum bırakmamak için)
-        try {
-            await api.logout();
-        } catch (_) {}
 
         return res.json({
             success: true,
             status: healthStatus,
             message: healthStatus === 'optimal' ? 'GİB Servisi Aktif' : 'GİB Servisinde Yoğunluk Var',
             latencyMs,
-            testMode,
+            testMode: Boolean(testMode),
             lastChecked: new Date().toISOString()
         });
     } catch (err) {
         const latencyMs = Date.now() - startTime;
         return res.json({
             success: false,
-            status: 'down', // 🔴 Kapalı / Yanıt Vermiyor
+            status: 'down',
             message: 'GİB Servisleri Yanıt Vermiyor (Yoğun / Bakımda)',
             error: err.message,
             latencyMs,
             lastChecked: new Date().toISOString()
         });
+    } finally {
+        if (api) {
+            try { await api.logout(); } catch { /* ignore */ }
+        }
     }
 }

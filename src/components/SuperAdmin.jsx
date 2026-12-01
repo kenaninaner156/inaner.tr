@@ -5,6 +5,7 @@ import { collection, addDoc, onSnapshot, query, orderBy, doc, updateDoc, writeBa
 import { useCompany } from '../context/CompanyContext';
 import { DataContext } from '../context/DataContext';
 import { sendDiscordAlert } from '../services/discordWebhook';
+import { authFetch } from '../utils/authFetch';
 import AdminLog from './AdminLog';
 
 const CAMERA_HW_TOGGLES = [
@@ -45,7 +46,7 @@ const SuperAdmin = ({ onOpenMenu, isMobile } = {}) => {
     const fetchCameraUsage = useCallback(async (force = false) => {
         setCameraUsage((prev) => ({ ...prev, loading: true }));
         try {
-            const res = await fetch(
+            const res = await authFetch(
                 `/api/camera-stream?action=data_usage&imei=869058070168628${force ? '&force=1' : ''}`
             );
             const data = await res.json();
@@ -217,7 +218,7 @@ const SuperAdmin = ({ onOpenMenu, isMobile } = {}) => {
             }
             await updateDoc(doc(db, 'companies', docRefId), updates);
             if (fieldName === 'cameraStatusLedEnabled' && nextVal === false) {
-                fetch('/api/camera-stream?action=status_led&imei=869058070168628&mode=OFF').catch(() => {});
+                authFetch('/api/camera-stream?action=status_led&imei=869058070168628&mode=OFF').catch(() => {});
             }
         } catch { /* empty */ }
     };
@@ -229,7 +230,7 @@ const SuperAdmin = ({ onOpenMenu, isMobile } = {}) => {
         }
         setRebootState({ loading: true, text: 'Komut iletiliyor...' });
         try {
-            const res = await fetch('/api/camera-stream?action=reboot&imei=869058070168628', {
+            const res = await authFetch('/api/camera-stream?action=reboot&imei=869058070168628', {
                 method: 'POST',
             });
             const data = await res.json();
@@ -305,27 +306,50 @@ const SuperAdmin = ({ onOpenMenu, isMobile } = {}) => {
         
         setIsExporting(true);
         try {
-            const collectionsToBackup = ['companies', 'approved_users', 'trucks', 'trips', 'fuelRecords', 'maintenanceRecords'];
+            const collectionsToBackup = [
+                'companies',
+                'approved_users',
+                'pending_users',
+                'personnel',
+                'trucks',
+                'trips',
+                'fuel',
+                'maintenance',
+                'maintenance_folders',
+                'invoices',
+                'loans',
+                'open_debts',
+                'payments',
+                'penalties',
+                'payouts',
+                'spare_parts',
+                'mechanics',
+                'shopping_list',
+                'geofences',
+                'company_data'
+            ];
             const backupData = {
                 exportDate: new Date().toISOString(),
-                version: "1.0",
+                version: "2.0",
                 data: {}
             };
 
             // Her koleksiyonu çekiyoruz
             for (const colName of collectionsToBackup) {
                 const snap = await getDocs(collection(db, colName));
-                backupData.data[colName] = snap.docs.map(doc => ({ ...doc.data(), docRefId: doc.id }));
+                backupData.data[colName] = snap.docs.map(d => ({ ...d.data(), id: d.id, docRefId: d.id }));
             }
 
-            // Dosya oluşturma ve indirme
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
+            // Blob + ObjectURL ile tarayıcı 2 MB data URI sınırına takılmadan güvenli indirme
+            const jsonBlob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json;charset=utf-8' });
+            const blobUrl = URL.createObjectURL(jsonBlob);
             const downloadAnchorNode = document.createElement('a');
-            downloadAnchorNode.setAttribute("href", dataStr);
-            downloadAnchorNode.setAttribute("download", `tir_muhasebe_backup_${new Date().toISOString().split('T')[0]}.json`);
-            document.body.appendChild(downloadAnchorNode); // Firefox trigger required
+            downloadAnchorNode.setAttribute("href", blobUrl);
+            downloadAnchorNode.setAttribute("download", `inaner_full_backup_${new Date().toISOString().split('T')[0]}.json`);
+            document.body.appendChild(downloadAnchorNode);
             downloadAnchorNode.click();
             downloadAnchorNode.remove();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
 
             // A8: Veritabanı yedeği bildirimi
             sendDiscordAlert({

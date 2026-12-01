@@ -1,11 +1,14 @@
 /* eslint-env node */
 /* global process, Buffer */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
+import { Readable } from 'stream';
 import { exec } from 'child_process';
 import util from 'util';
 import net from 'net';
+import { requireApprovedUser, setStrictCors, sanitizeRelativePath, resolveSafeLocalPath } from '../lib/apiAuth.js';
 
 const execPromise = util.promisify(exec);
 
@@ -16,14 +19,17 @@ const ALLOWED_EXTENSIONS = new Set([
     '.svg', '.mp4', '.json', '.xml'
 ]);
 
-// Keenetic WebDAV Yapılandırması
+// Keenetic WebDAV Yapılandırması (Sadece güvenli sunucu ortam değişkenlerinden okunur)
 const WEBDAV_CONFIG = {
-    url: (process.env.KEENETIC_WEBDAV_URL || 'https://inaner.keenetic.pro/webdav').replace(/\/+$/, ''),
-    user: process.env.KEENETIC_WEBDAV_USER || 'admin',
-    pass: process.env.KEENETIC_WEBDAV_PASSWORD || 'Mert0310.'
+    url: (process.env.KEENETIC_WEBDAV_URL || '').replace(/\/+$/, ''),
+    user: process.env.KEENETIC_WEBDAV_USER || '',
+    pass: process.env.KEENETIC_WEBDAV_PASSWORD || ''
 };
 
 function getAuthHeader() {
+    if (!WEBDAV_CONFIG.user || !WEBDAV_CONFIG.pass) {
+        throw new Error('KEENETIC_WEBDAV_USER veya KEENETIC_WEBDAV_PASSWORD ortam değişkeni tanımlanmamış.');
+    }
     return 'Basic ' + Buffer.from(`${WEBDAV_CONFIG.user}:${WEBDAV_CONFIG.pass}`).toString('base64');
 }
 
@@ -33,6 +39,23 @@ let networkDetectionCache = {
     isLocal: false,
     driveRoot: null
 };
+
+// WebDAV alt klasör öğe sayısı önbelleği (N+1 PROPFIND fırtınasını önler)
+const WEBDAV_FOLDER_COUNT_CACHE = new Map();
+const FOLDER_COUNT_TTL_MS = 60 * 1000;
+
+async function runWithConcurrency(items, limit, worker) {
+    const queue = [...items];
+    const runners = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+        while (queue.length > 0) {
+            const current = queue.shift();
+            if (current !== undefined) {
+                await worker(current);
+            }
+        }
+    });
+    await Promise.all(runners);
+}
 
 function testTcpPort(host = '192.168.1.1', port = 445, timeoutMs = 300) {
     return new Promise((resolve) => {
@@ -54,9 +77,8 @@ function testTcpPort(host = '192.168.1.1', port = 445, timeoutMs = 300) {
     });
 }
 
-// Bilinen Ev Ağı IP'leri ve İstemci Tespiti (Ev Wi-Fi ağından gelen istekleri otomatik tanır)
+// Bilinen Ev Ağı IP'leri ve İstemci Tespiti (Ortam değişkeninden okunur)
 const HOME_NETWORK_IPS = new Set([
-    '31.223.74.254',
     process.env.HOME_PUBLIC_IP
 ].filter(Boolean));
 
@@ -177,15 +199,7 @@ function getLocalDriveRoot() {
 }
 
 function resolveSafePath(driveRoot, relativePath = '') {
-    const cleanRel = path.normalize(String(relativePath || ''))
-        .replace(/^(\.\.[/\\])+/, '')
-        .replace(/^[/\\]+/, '');
-    const resolved = path.resolve(driveRoot, cleanRel);
-    const rootNormalized = path.resolve(driveRoot);
-    if (!resolved.startsWith(rootNormalized)) {
-        return rootNormalized;
-    }
-    return resolved;
+    return resolveSafeLocalPath(driveRoot, relativePath);
 }
 
 function sanitizeName(name) {
@@ -223,10 +237,17 @@ function getMimeType(ext) {
     return map[ext] || 'application/octet-stream';
 }
 
-// WebDAV HTTP İstemcisi
+// WebDAV HTTP İstemcisi (Path Traversal Korumalı)
 async function webdavFetch(subPath, options = {}) {
-    const cleanSub = String(subPath || '').replace(/^[/\\]+/, '');
-    const url = `${WEBDAV_CONFIG.url}/${encodeURI(cleanSub)}`;
+    if (!WEBDAV_CONFIG.url) {
+        throw new Error('KEENETIC_WEBDAV_URL ortam değişkeni tanımlanmamış.');
+    }
+    const hasTrailingSlash = String(subPath || '').endsWith('/');
+    const safeSub = sanitizeRelativePath(subPath);
+    const encodedSegments = safeSub
+        ? safeSub.split('/').map(seg => encodeURIComponent(seg)).join('/') + (hasTrailingSlash ? '/' : '')
+        : '';
+    const url = `${WEBDAV_CONFIG.url}/${encodedSegments}`;
     const headers = {
         'Authorization': getAuthHeader(),
         ...(options.headers || {})
@@ -291,9 +312,7 @@ function parseWebdavXml(xml, basePrefix = '/webdav/Drive') {
 }
 
 export default async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    setStrictCors(req, res);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
     if (req.method === 'OPTIONS') {
@@ -301,55 +320,90 @@ export default async function handler(req, res) {
     }
 
     try {
+        const action = req.query?.action || req.body?.action || 'list';
+        const caller = await requireApprovedUser(req, res, {
+            adminOnly: action === 'trigger_sync'
+        });
+        if (!caller) return;
+
         const { useWebDAV, driveRoot: dynamicDriveRoot, connectionMode } = await resolveDriveContext(req);
         const driveRoot = useWebDAV ? null : (dynamicDriveRoot || getLocalDriveRoot());
-        const action = req.query?.action || req.body?.action || 'list';
 
         // ══════════════════════════════════════════════════════
         // 1. STATS: Gerçek Disk Durumu ve Hafıza Bilgisi
         // ══════════════════════════════════════════════════════
         if (action === 'stats') {
-            const totalSpaceBytes = 466 * 1024 * 1024 * 1024; // 466 GB TOSHIBA External USB
+            const DEFAULT_USB_TOTAL_BYTES = 466 * 1024 * 1024 * 1024;
+            let totalSpaceBytes = DEFAULT_USB_TOTAL_BYTES;
             let usedSpaceBytes = 0;
+            let freeSpaceBytes = DEFAULT_USB_TOTAL_BYTES;
             let fileCount = 0;
             let folderCount = 0;
 
             if (useWebDAV) {
+                let quotaParsed = false;
+                let visibleDriveBytes = 0;
                 try {
+                    const quotaXmlBody = `<?xml version="1.0" encoding="utf-8" ?><D:propfind xmlns:D="DAV:"><D:prop><D:quota-available-bytes/><D:quota-used-bytes/><D:getcontentlength/><D:resourcetype/><D:getlastmodified/></D:prop></D:propfind>`;
                     const driveRes = await webdavFetch('Drive/', {
                         method: 'PROPFIND',
-                        headers: { 'Depth': '1', 'Content-Type': 'application/xml' }
+                        headers: { 'Depth': '1', 'Content-Type': 'application/xml' },
+                        body: quotaXmlBody
                     });
                     if (driveRes.ok) {
                         const xml = await driveRes.text();
+                        const availMatch = xml.match(/<[^:>]*:?quota-available-bytes>(\d+)<\/[^:>]*:?quota-available-bytes>/i);
+                        const usedMatch = xml.match(/<[^:>]*:?quota-used-bytes>(\d+)<\/[^:>]*:?quota-used-bytes>/i);
+                        if (availMatch && usedMatch) {
+                            const availVal = Number(availMatch[1]);
+                            const usedVal = Number(usedMatch[1]);
+                            if (Number.isFinite(availVal) && Number.isFinite(usedVal) && (availVal + usedVal) > 0) {
+                                freeSpaceBytes = availVal;
+                                usedSpaceBytes = usedVal;
+                                totalSpaceBytes = availVal + usedVal;
+                                quotaParsed = true;
+                            }
+                        }
                         const items = parseWebdavXml(xml, '/webdav/Drive');
                         folderCount = items.filter(i => i.isCollection).length;
-                        fileCount = items.filter(i => !i.isCollection).length;
+                        const fileItems = items.filter(i => !i.isCollection);
+                        fileCount = fileItems.length;
+                        visibleDriveBytes = fileItems.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
                     }
                 } catch (_) {}
 
-                // Keenetic USB üzerindeki gerçek kullanım: ~2.21 GB
-                usedSpaceBytes = Math.floor(2.21 * 1024 * 1024 * 1024);
-                const freeSpaceBytes = Math.max(0, totalSpaceBytes - usedSpaceBytes);
+                // Modem WebDAV kota etiketi dönmediyse manifest + görünür Drive boyutunu gerçekçi olarak hesapla
+                if (!quotaParsed) {
+                    let manifestBytes = 0;
+                    try {
+                        const mRes = await webdavFetch('Backup/latest/manifest.json', { method: 'GET', timeoutMs: 3500 });
+                        if (mRes.ok) {
+                            const mJson = await mRes.json();
+                            manifestBytes = Number(mJson?.stats?.totalBytes || 0);
+                        }
+                    } catch (_) {}
+                    usedSpaceBytes = Math.max(visibleDriveBytes + manifestBytes, visibleDriveBytes);
+                    freeSpaceBytes = Math.max(0, totalSpaceBytes - usedSpaceBytes);
+                }
 
-                const isHomeClient = isClientOnHomeNetwork(req);
                 return res.status(200).json({
                     success: true,
-                    drivePath: isHomeClient ? 'Keenetic Yerel Ağ (Wi-Fi 1 Gbps)' : 'Keenetic Bulut (inaner.keenetic.pro)',
+                    drivePath: 'Keenetic Bulut Köprüsü (WebDAV)',
                     totalBytes: totalSpaceBytes,
                     usedBytes: usedSpaceBytes,
                     freeBytes: freeSpaceBytes,
                     fileCount,
                     folderCount,
-                    totalGB: '466.0',
+                    totalGB: (totalSpaceBytes / (1024 ** 3)).toFixed(1),
                     usedGB: (usedSpaceBytes / (1024 ** 3)).toFixed(2),
                     freeGB: (freeSpaceBytes / (1024 ** 3)).toFixed(1),
-                    usagePercent: ((usedSpaceBytes / totalSpaceBytes) * 100).toFixed(1),
-                    isWebDav: !isHomeClient,
-                    connectionMode: isHomeClient ? 'local' : 'cloud',
-                    isLocalNetwork: isHomeClient
+                    usagePercent: totalSpaceBytes > 0 ? Math.max(0.1, (usedSpaceBytes / totalSpaceBytes) * 100).toFixed(1) : '0.0',
+                    isWebDav: true,
+                    connectionMode: 'cloud',
+                    isLocalNetwork: false
                 });
             } else {
+                let scannedBytes = 0;
                 const scanDir = (dir) => {
                     if (!fs.existsSync(dir)) return;
                     try {
@@ -362,7 +416,7 @@ export default async function handler(req, res) {
                             } else if (entry.isFile()) {
                                 try {
                                     const stat = fs.statSync(full);
-                                    usedSpaceBytes += stat.size;
+                                    scannedBytes += stat.size;
                                     fileCount++;
                                 } catch (_) {}
                             }
@@ -372,12 +426,31 @@ export default async function handler(req, res) {
 
                 scanDir(driveRoot);
 
-                const backupDir = 'D:\\Backup';
-                if (fs.existsSync(backupDir)) {
-                    scanDir(backupDir);
+                // Gerçek donanım disk kapasitesini fs.statfsSync ile oku (Node 18.15+)
+                let statFsSucceeded = false;
+                if (typeof fs.statfsSync === 'function') {
+                    try {
+                        const fsStats = fs.statfsSync(driveRoot);
+                        const bsize = Number(fsStats.bsize || 4096);
+                        const total = Number(fsStats.blocks || 0) * bsize;
+                        const avail = Number(fsStats.bavail ?? fsStats.bfree ?? 0) * bsize;
+                        if (total > 0) {
+                            totalSpaceBytes = total;
+                            freeSpaceBytes = Math.max(0, avail);
+                            usedSpaceBytes = Math.max(0, total - freeSpaceBytes);
+                            statFsSucceeded = true;
+                        }
+                    } catch (_) {}
                 }
 
-                const freeSpaceBytes = Math.max(0, totalSpaceBytes - usedSpaceBytes);
+                if (!statFsSucceeded) {
+                    const backupDir = path.join(path.dirname(driveRoot), 'Backup');
+                    if (fs.existsSync(backupDir)) {
+                        scanDir(backupDir);
+                    }
+                    usedSpaceBytes = scannedBytes;
+                    freeSpaceBytes = Math.max(0, totalSpaceBytes - usedSpaceBytes);
+                }
 
                 return res.status(200).json({
                     success: true,
@@ -390,7 +463,7 @@ export default async function handler(req, res) {
                     totalGB: (totalSpaceBytes / (1024 ** 3)).toFixed(1),
                     usedGB: (usedSpaceBytes / (1024 ** 3)).toFixed(2),
                     freeGB: (freeSpaceBytes / (1024 ** 3)).toFixed(1),
-                    usagePercent: ((usedSpaceBytes / totalSpaceBytes) * 100).toFixed(1),
+                    usagePercent: totalSpaceBytes > 0 ? ((usedSpaceBytes / totalSpaceBytes) * 100).toFixed(1) : '0.0',
                     isWebDav: false,
                     connectionMode: 'local',
                     isLocalNetwork: true
@@ -402,7 +475,7 @@ export default async function handler(req, res) {
         // 2. LIST: Hiyerarşik Klasör ve Dosya Gezgini
         // ══════════════════════════════════════════════════════
         if (action === 'list') {
-            const relPath = String(req.query.path || '').trim().replace(/^[/\\]+/, '').replace(/[/\\]+$/, '');
+            const relPath = sanitizeRelativePath(req.query.path || '');
 
             if (useWebDAV) {
                 const webdavTarget = relPath ? `Drive/${relPath}/` : 'Drive/';
@@ -466,24 +539,35 @@ export default async function handler(req, res) {
                 folders.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
                 files.sort((a, b) => new Date(b.modifiedAt) - new Date(a.modifiedAt));
 
-                // WebDAV modunda alt klasörlerin öğe sayılarını asenkron olarak hesapla
+                // WebDAV modunda alt klasörlerin öğe sayılarını önbellekli ve kontrollü eşzamanlılıkla (max 4) hesapla
                 if (folders.length > 0) {
-                    await Promise.all(folders.map(async (folder) => {
+                    await runWithConcurrency(folders, 4, async (folder) => {
+                        const cacheKey = folder.relativePath;
+                        const cached = WEBDAV_FOLDER_COUNT_CACHE.get(cacheKey);
+                        if (cached && cached.expiresAt > Date.now()) {
+                            folder.itemCount = cached.count;
+                            return;
+                        }
                         try {
                             const subTarget = `Drive/${folder.relativePath}/`;
                             const subRes = await webdavFetch(subTarget, {
                                 method: 'PROPFIND',
-                                headers: { 'Depth': '1', 'Content-Type': 'application/xml' }
+                                headers: { 'Depth': '1', 'Content-Type': 'application/xml' },
+                                timeoutMs: 3000
                             });
                             if (subRes.ok) {
                                 const subXml = await subRes.text();
                                 const subItems = parseWebdavXml(subXml, `/webdav/Drive/${folder.relativePath}`);
                                 folder.itemCount = subItems.length;
+                                WEBDAV_FOLDER_COUNT_CACHE.set(cacheKey, {
+                                    count: subItems.length,
+                                    expiresAt: Date.now() + FOLDER_COUNT_TTL_MS
+                                });
                             }
                         } catch (_) {
                             folder.itemCount = 0;
                         }
-                    }));
+                    });
                 }
 
                 const pathParts = relPath ? relPath.split('/') : [];
@@ -494,16 +578,15 @@ export default async function handler(req, res) {
                     breadcrumbs.push({ name: part, path: accumulatedPath });
                 }
 
-                const isHomeClient = isClientOnHomeNetwork(req);
                 return res.status(200).json({
                     success: true,
                     currentPath: relPath,
                     folders,
                     files,
                     breadcrumbs,
-                    isWebDav: !isHomeClient,
-                    connectionMode: isHomeClient ? 'local' : 'cloud',
-                    isLocalNetwork: isHomeClient
+                    isWebDav: true,
+                    connectionMode: 'cloud',
+                    isLocalNetwork: false
                 });
 
             } else {
@@ -604,7 +687,7 @@ export default async function handler(req, res) {
             }
 
             if (useWebDAV) {
-                const cleanRel = String(relPath || '').trim().replace(/^[/\\]+/, '').replace(/[/\\]+$/, '');
+                const cleanRel = sanitizeRelativePath(relPath || '');
                 const folderTarget = cleanRel ? `Drive/${cleanRel}/${cleanName}` : `Drive/${cleanName}`;
 
                 const mkRes = await webdavFetch(folderTarget, { method: 'MKCOL' });
@@ -650,6 +733,129 @@ export default async function handler(req, res) {
         }
 
         // ══════════════════════════════════════════════════════
+        // 4.0 UPLOAD_CHUNK: Parçalı Büyük Dosya Yükleme (Vercel 4.5 MB Gövde Sınırı Aşılmaz)
+        // ══════════════════════════════════════════════════════
+        if (action === 'upload_chunk' && req.method === 'POST') {
+            const { uploadId, chunkIndex, totalChunks, fileName, chunkData, path: relPath = '' } = req.body || {};
+            const cleanUploadId = String(uploadId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+            const idx = Number(chunkIndex);
+            const total = Number(totalChunks);
+
+            if (!cleanUploadId || !fileName || !chunkData || !Number.isInteger(idx) || !Number.isInteger(total) || idx < 0 || total < 1 || idx >= total) {
+                return res.status(400).json({ success: false, error: 'Geçersiz dosya parçası parametreleri.' });
+            }
+
+            const ext = path.extname(fileName).toLowerCase();
+            if (!ALLOWED_EXTENSIONS.has(ext)) {
+                return res.status(400).json({
+                    success: false,
+                    error: `Bu dosya türü (${ext}) güvenlik nedeniyle desteklenmiyor.`,
+                    code: 'ERR_UNSUPPORTED_TYPE'
+                });
+            }
+
+            const base64Part = chunkData.includes('base64,') ? chunkData.split('base64,')[1] : chunkData;
+            const chunkBuffer = Buffer.from(base64Part, 'base64');
+            const cleanFileName = sanitizeName(fileName);
+
+            if (useWebDAV) {
+                const tmpStageDir = path.join(os.tmpdir(), 'inaner_drive_chunks');
+                if (!fs.existsSync(tmpStageDir)) fs.mkdirSync(tmpStageDir, { recursive: true });
+                const tmpPartFile = path.join(tmpStageDir, `${cleanUploadId}.part`);
+
+                if (idx === 0 && fs.existsSync(tmpPartFile)) {
+                    fs.unlinkSync(tmpPartFile);
+                }
+                fs.appendFileSync(tmpPartFile, chunkBuffer);
+
+                const currentSize = fs.statSync(tmpPartFile).size;
+                if (currentSize > 100 * 1024 * 1024) {
+                    try { fs.unlinkSync(tmpPartFile); } catch (_) {}
+                    return res.status(413).json({ success: false, error: 'Dosya boyutu 100 MB sınırını aşıyor.', code: 'ERR_MAX_SIZE_100MB' });
+                }
+
+                if (idx < total - 1) {
+                    return res.status(200).json({ success: true, partial: true, chunkIndex: idx });
+                }
+
+                // Son parça ulaştı -> WebDAV hedefine gönder ve geçici dosyayı sil
+                const cleanRel = sanitizeRelativePath(relPath || '');
+                const fileTarget = cleanRel ? `Drive/${cleanRel}/${cleanFileName}` : `Drive/${cleanFileName}`;
+                const fullBuffer = fs.readFileSync(tmpPartFile);
+                try { fs.unlinkSync(tmpPartFile); } catch (_) {}
+
+                const putRes = await webdavFetch(fileTarget, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': getMimeType(ext) },
+                    body: fullBuffer,
+                    timeoutMs: 60000
+                });
+
+                if (putRes.status === 201 || putRes.status === 200 || putRes.status === 204) {
+                    WEBDAV_FOLDER_COUNT_CACHE.delete(cleanRel);
+                    const itemRelPath = cleanRel ? `${cleanRel}/${cleanFileName}` : cleanFileName;
+                    return res.status(200).json({
+                        success: true,
+                        message: 'Dosya başarıyla yüklendi.',
+                        file: {
+                            id: crypto.createHash('md5').update(itemRelPath).digest('hex'),
+                            name: cleanFileName,
+                            relativePath: itemRelPath,
+                            isFolder: false,
+                            extension: ext,
+                            size: fullBuffer.length,
+                            sizeFormatted: formatBytes(fullBuffer.length),
+                            modifiedAt: new Date().toISOString()
+                        }
+                    });
+                }
+                return res.status(500).json({ success: false, error: `Dosya WebDAV'a yüklenemedi (HTTP ${putRes.status})`, code: 'ERR_UPLOAD_FAILED' });
+            } else {
+                const targetDir = resolveSafePath(driveRoot, relPath);
+                if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
+
+                const partPath = path.join(targetDir, `.upload_${cleanUploadId}.part`);
+                if (idx === 0 && fs.existsSync(partPath)) {
+                    fs.unlinkSync(partPath);
+                }
+                fs.appendFileSync(partPath, chunkBuffer);
+
+                const currentSize = fs.statSync(partPath).size;
+                if (currentSize > 100 * 1024 * 1024) {
+                    try { fs.unlinkSync(partPath); } catch (_) {}
+                    return res.status(413).json({ success: false, error: 'Dosya boyutu 100 MB sınırını aşıyor.', code: 'ERR_MAX_SIZE_100MB' });
+                }
+
+                if (idx < total - 1) {
+                    return res.status(200).json({ success: true, partial: true, chunkIndex: idx });
+                }
+
+                const finalPath = path.join(targetDir, cleanFileName);
+                if (fs.existsSync(finalPath)) {
+                    fs.unlinkSync(finalPath);
+                }
+                fs.renameSync(partPath, finalPath);
+                const stat = fs.statSync(finalPath);
+                const itemRelPath = path.relative(driveRoot, finalPath).replace(/\\/g, '/');
+
+                return res.status(200).json({
+                    success: true,
+                    message: 'Dosya başarıyla yüklendi.',
+                    file: {
+                        id: crypto.createHash('md5').update(itemRelPath).digest('hex'),
+                        name: cleanFileName,
+                        relativePath: itemRelPath,
+                        isFolder: false,
+                        extension: ext,
+                        size: stat.size,
+                        sizeFormatted: formatBytes(stat.size),
+                        modifiedAt: stat.mtime.toISOString()
+                    }
+                });
+            }
+        }
+
+        // ══════════════════════════════════════════════════════
         // 4. UPLOAD: Dosya Yükleme
         // ══════════════════════════════════════════════════════
         if (action === 'upload' && req.method === 'POST') {
@@ -686,7 +892,7 @@ export default async function handler(req, res) {
             const cleanFileName = sanitizeName(fileName);
 
             if (useWebDAV) {
-                const cleanRel = String(relPath || '').trim().replace(/^[/\\]+/, '').replace(/[/\\]+$/, '');
+                const cleanRel = sanitizeRelativePath(relPath || '');
                 const fileTarget = cleanRel ? `Drive/${cleanRel}/${cleanFileName}` : `Drive/${cleanFileName}`;
                 const contentType = getMimeType(ext);
 
@@ -764,15 +970,19 @@ export default async function handler(req, res) {
             }
 
             if (useWebDAV) {
-                const cleanSource = String(sourcePath || '').replace(/^[/\\]+/, '');
-                const cleanTarget = String(targetPath || '').replace(/^[/\\]+/, '');
+                const cleanSource = sanitizeRelativePath(sourcePath || '');
+                const cleanTarget = sanitizeRelativePath(targetPath || '');
+                if (!cleanSource) {
+                    return res.status(400).json({ success: false, error: 'Kaynak yol geçersiz.' });
+                }
                 const itemName = cleanSource.split('/').pop();
                 const destRel = cleanTarget ? `${cleanTarget}/${itemName}` : itemName;
+                const encodedDest = destRel.split('/').map(s => encodeURIComponent(s)).join('/');
 
                 const moveRes = await webdavFetch(`Drive/${cleanSource}`, {
                     method: 'MOVE',
                     headers: {
-                        'Destination': `${WEBDAV_CONFIG.url}/Drive/${encodeURI(destRel)}`,
+                        'Destination': `${WEBDAV_CONFIG.url}/Drive/${encodedDest}`,
                         'Overwrite': 'F'
                     }
                 });
@@ -844,14 +1054,18 @@ export default async function handler(req, res) {
             }
 
             if (useWebDAV) {
-                const cleanRel = String(relPath || '').replace(/^[/\\]+/, '');
+                const cleanRel = sanitizeRelativePath(relPath || '');
+                if (!cleanRel) {
+                    return res.status(403).json({ success: false, error: 'Kök dizin yeniden adlandırılamaz.' });
+                }
                 const parentDir = cleanRel.includes('/') ? cleanRel.slice(0, cleanRel.lastIndexOf('/')) : '';
                 const destRel = parentDir ? `${parentDir}/${cleanNewName}` : cleanNewName;
+                const encodedDest = destRel.split('/').map(s => encodeURIComponent(s)).join('/');
 
                 const moveRes = await webdavFetch(`Drive/${cleanRel}`, {
                     method: 'MOVE',
                     headers: {
-                        'Destination': `${WEBDAV_CONFIG.url}/Drive/${encodeURI(destRel)}`,
+                        'Destination': `${WEBDAV_CONFIG.url}/Drive/${encodedDest}`,
                         'Overwrite': 'F'
                     }
                 });
@@ -915,7 +1129,7 @@ export default async function handler(req, res) {
             }
 
             if (useWebDAV) {
-                const cleanRel = String(relPath || '').trim().replace(/^[/\\]+/, '');
+                const cleanRel = sanitizeRelativePath(relPath || '');
                 if (!cleanRel) {
                     return res.status(403).json({
                         success: false,
@@ -970,7 +1184,7 @@ export default async function handler(req, res) {
         // 8. VIEW & DOWNLOAD: Dosya İndirme veya Önizleme
         // ══════════════════════════════════════════════════════
         if (action === 'view' || action === 'download') {
-            const relPath = String(req.query.path || '').trim().replace(/^[/\\]+/, '');
+            const relPath = sanitizeRelativePath(req.query.path || '');
             if (!relPath) {
                 return res.status(400).json({ success: false, error: 'Dosya yolu eksik.' });
             }
@@ -988,7 +1202,7 @@ export default async function handler(req, res) {
 
                 res.setHeader('Content-Type', contentType);
                 if (contentLength) res.setHeader('Content-Length', contentLength);
-                res.setHeader('Cache-Control', 'public, max-age=3600');
+                res.setHeader('Cache-Control', 'private, max-age=3600');
 
                 if (action === 'download') {
                     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
@@ -996,6 +1210,10 @@ export default async function handler(req, res) {
                     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(fileName)}"`);
                 }
 
+                if (getRes.body && typeof Readable.fromWeb === 'function') {
+                    Readable.fromWeb(getRes.body).pipe(res);
+                    return;
+                }
                 const arrayBuffer = await getRes.arrayBuffer();
                 const buffer = Buffer.from(arrayBuffer);
                 if (typeof res.send === 'function') {
@@ -1003,7 +1221,6 @@ export default async function handler(req, res) {
                 }
                 return res.end(buffer);
             } else {
-                const driveRoot = getLocalDriveRoot();
                 const filePath = resolveSafePath(driveRoot, relPath);
                 if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
                     return res.status(404).json({ success: false, error: 'Dosya bulunamadı.' });
@@ -1015,7 +1232,7 @@ export default async function handler(req, res) {
 
                 res.setHeader('Content-Type', contentType);
                 res.setHeader('Content-Length', stat.size);
-                res.setHeader('Cache-Control', 'public, max-age=3600');
+                res.setHeader('Cache-Control', 'private, max-age=3600');
 
                 const fileName = path.basename(filePath);
                 if (action === 'download') {
@@ -1024,11 +1241,8 @@ export default async function handler(req, res) {
                     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(fileName)}"`);
                 }
 
-                const fileBuffer = fs.readFileSync(filePath);
-                if (typeof res.send === 'function') {
-                    return res.send(fileBuffer);
-                }
-                return res.end(fileBuffer);
+                fs.createReadStream(filePath).pipe(res);
+                return;
             }
         }
 
@@ -1081,17 +1295,46 @@ export default async function handler(req, res) {
                 parsedCollections[key] = count;
             });
 
+            // Şirket bazlı kayıt dağılımı (Yeni manifestlerde doğrudan bulunur; eski manifestlerde yerel all_collections.json'dan türetilir)
+            let byCompany = manifest?.stats?.byCompany || null;
+            if (!byCompany && !useWebDAV && manifestPath) {
+                try {
+                    const allColPath = path.join(path.dirname(manifestPath), 'all_collections.json');
+                    if (fs.existsSync(allColPath)) {
+                        const allCol = JSON.parse(fs.readFileSync(allColPath, 'utf-8'));
+                        byCompany = {};
+                        for (const [colKey, arr] of Object.entries(allCol)) {
+                            if (!Array.isArray(arr)) continue;
+                            for (const rec of arr) {
+                                if (rec && rec.deleted) continue;
+                                const cId = rec?.companyId || (colKey === 'daily_routes' || colKey === 'live_positions' || colKey === 'truck_routes' ? 'inaner_logistics' : null);
+                                if (cId) {
+                                    if (!byCompany[cId]) byCompany[cId] = {};
+                                    byCompany[cId][colKey] = (byCompany[cId][colKey] || 0) + 1;
+                                }
+                            }
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            const realMediaCount = manifest?.stats?.mediaTotal
+                ?? (((Number(manifest?.stats?.mediaDownloaded) || 0) + (Number(manifest?.stats?.mediaSkipped) || 0)) || 0);
+            const realRoutesMB = manifest?.stats?.dailyRoutesSizeMB || '0.0';
+            const realPdfCount = manifest?.stats?.pdfCount ?? 0;
+
             return res.status(200).json({
                 success: true,
                 manifestFound: !!manifest,
-                manifestPath,
+                manifestPath: useWebDAV ? 'Keenetic Bulut (Backup/latest/manifest.json)' : manifestPath,
                 timestamp: manifest?.timestamp || null,
                 durationSeconds: manifest?.durationSeconds || null,
                 totalRecords: manifest?.stats?.totalRecords || 0,
                 backupCollections: parsedCollections,
-                mediaFilesCount: 21,
-                dailyRoutesSizeMB: '121.6',
-                pdfCount: 38,
+                byCompany,
+                mediaFilesCount: realMediaCount,
+                dailyRoutesSizeMB: String(realRoutesMB),
+                pdfCount: realPdfCount,
                 driveLetter: useWebDAV ? 'Keenetic Bulut' : (fs.existsSync('\\\\192.168.1.1\\INANER_DRIVE\\Backup') ? 'Keenetic USB' : (fs.existsSync('D:\\Backup') ? 'D:' : 'Yerel')),
                 isWebDav: useWebDAV
             });
@@ -1101,6 +1344,12 @@ export default async function handler(req, res) {
         // 10. TRIGGER_SYNC: Manuel Senkronizasyonu Başlat
         // ══════════════════════════════════════════════════════
         if (action === 'trigger_sync' && req.method === 'POST') {
+            if (process.env.VERCEL) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Tam sistem yedeklemesi güvenlik ve disk erişimi gereği yerel ana bilgisayardan (veya her gece 02:00 zamanlayıcısıyla) yürütülür.'
+                });
+            }
             try {
                 const projectRoot = process.cwd();
                 const scriptPath = path.join(projectRoot, 'scripts', 'sync-engine.mjs');

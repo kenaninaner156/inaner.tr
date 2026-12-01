@@ -18,7 +18,7 @@ const db = getFirestore(app);
 async function checkRecentData() {
     console.log("Logging in as mert@inaner.com...");
     try {
-        await signInWithEmailAndPassword(auth, 'mert@inaner.com', 'Mert0310.');
+        await signInWithEmailAndPassword(auth, process.env.TEST_AUTH_EMAIL || '', process.env.TEST_AUTH_PASSWORD || '');
         console.log("Login successful! Fetching last 5 location records...");
         
         // Single-field ordering does NOT require composite index

@@ -18,7 +18,7 @@ const db = getFirestore(app);
 async function checkTodayData() {
     console.log("Logging in...");
     try {
-        await signInWithEmailAndPassword(auth, 'mert@inaner.com', 'Mert0310.');
+        await signInWithEmailAndPassword(auth, process.env.TEST_AUTH_EMAIL || '', process.env.TEST_AUTH_PASSWORD || '');
         console.log("Login successful! Fetching all coordinates for today (June 19)...");
         
         const q = query(

@@ -546,7 +546,7 @@ const Invoices = ({ onOpenMenu, isMobile } = {}) => {
         if (s && e) {
             return `Sefer Dökümü ${s}-${e}`;
         }
-        return `Sefer Dökümü ${s || e}` || fallbackDocId || 'Sefer Dökümü';
+        return (s || e) ? `Sefer Dökümü ${s || e}` : (fallbackDocId || 'Sefer Dökümü');
     };
 
     const handlePrintPDF = () => {

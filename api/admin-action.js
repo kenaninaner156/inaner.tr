@@ -1,100 +1,166 @@
-/* eslint-env node */
+/* global process, Buffer */
 import admin from 'firebase-admin';
-import fs from 'fs';
+import crypto from 'crypto';
+import { db, adminAuth as auth } from '../lib/firebaseAdmin.js';
+import { requireApprovedUser, setStrictCors } from '../lib/apiAuth.js';
+import { saveCompanyGibCredentials } from '../lib/gibSecrets.js';
 
-// Firebase Admin SDK'yı başlatıyoruz (Tek seferlik)
-if (!admin.apps.length) {
+// Sabit zamanlı özet karşılaştırması (Varsayılan PIN ve Log silme parolası düz metin olarak tutulmaz)
+const DEFAULT_VAULT_PIN_SHA256 = '6fa0b9010de4170dbe2153884069668def7b78919fab3284c90d7b591b1f54a5';
+const DEFAULT_LOG_CLEAR_SHA256 = '55ac9e33b95ed465a9d878efd69d62c22e67c9fc440f24a792beef1fab011729';
+const PIN_ATTEMPTS_MAP = new Map();
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_LOCKOUT_SEC = 60;
+
+function sha256Hex(input = '') {
+    return crypto.createHash('sha256').update(String(input)).digest('hex');
+}
+
+function timingSafeHexEqual(hexA, hexB) {
     try {
-        let projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID;
-        let clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-        let privateKey = process.env.FIREBASE_PRIVATE_KEY;
-
-        // Yerel geliştirme için masaüstündeki JSON yedek kimlik bilgisi kontrolü
-        const localJsonPath = "C:/Users/kenan/Desktop/tr/v2-tir-firebase-adminsdk-fbsvc-7c846d0b8b.json";
-        if ((!privateKey || !clientEmail) && fs.existsSync(localJsonPath)) {
-            try {
-                const fbData = JSON.parse(fs.readFileSync(localJsonPath, 'utf-8'));
-                projectId = fbData.project_id;
-                clientEmail = fbData.client_email;
-                privateKey = fbData.private_key;
-                console.log("Firebase Admin SDK yerel JSON dosyasından başarıyla yapılandırıldı.");
-            } catch (jsonErr) {
-                console.error("Yerel Firebase JSON dosyası okunurken hata:", jsonErr);
-            }
-        }
-
-        if (!privateKey || !clientEmail) {
-            console.warn("Firebase Admin kimlik bilgileri (FIREBASE_PRIVATE_KEY veya FIREBASE_CLIENT_EMAIL) eksik. Admin fonksiyonları çalışmayacaktır.");
-        }
-
-        admin.initializeApp({
-            credential: admin.credential.cert({
-                projectId,
-                clientEmail,
-                privateKey: privateKey ? privateKey.replace(/\\n/g, '\n') : undefined
-            })
-        });
-    } catch (err) {
-        console.error("Firebase Admin SDK başlatılamadı:", err);
+        const bufA = Buffer.from(hexA, 'hex');
+        const bufB = Buffer.from(hexB, 'hex');
+        if (bufA.length !== bufB.length) return false;
+        return crypto.timingSafeEqual(bufA, bufB);
+    } catch {
+        return false;
     }
 }
 
-const db = admin.apps.length ? admin.firestore() : null;
-const auth = admin.apps.length ? admin.auth() : null;
-
 export default async function handler(req, res) {
+    setStrictCors(req, res);
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Sadece POST kabul edilir.' });
     }
 
-    if (!db || !auth) {
-        return res.status(500).json({ error: 'Firebase Admin SDK yapılandırılmamış. Lütfen Vercel panelinden FIREBASE_PRIVATE_KEY ve FIREBASE_CLIENT_EMAIL değerlerini girin.' });
-    }
+    const caller = await requireApprovedUser(req, res);
+    if (!caller) return;
 
-    // 1. Authorization Header Kontrolü (Caller ID Token)
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Authorization header eksik veya geçersiz formatta.' });
-    }
+    const callerUid = caller.uid;
+    const callerEmail = caller.email;
+    const callerRole = caller.role;
+    const callerCompanyId = caller.companyId;
 
-    const idToken = authHeader.split('Bearer ')[1];
-    let decodedToken;
-
-    try {
-        decodedToken = await auth.verifyIdToken(idToken);
-    } catch (err) {
-        return res.status(401).json({ error: 'Geçersiz veya süresi dolmuş ID Token.', details: err.message });
-    }
-
-    const callerUid = decodedToken.uid;
-    const callerEmail = decodedToken.email;
-
-    // 2. Caller Yetki Kontrolü
-    let callerRole = 'user';
-    let callerCompanyId = null;
-
-    // Kenan kullanıcısı için varsayılan olarak super_admin ataması yapıyoruz (Acil Durum Fallback)
-    const isSuperAdminFallback = callerEmail === 'kenan@inaner.com' || callerEmail === 'admin@inaner.com';
-
-    try {
-        const callerDoc = await db.collection('approved_users').doc(callerUid).get();
-        if (callerDoc.exists) {
-            const data = callerDoc.data();
-            callerRole = data.role || 'user';
-            callerCompanyId = data.companyId || null;
-        } else if (isSuperAdminFallback) {
-            callerRole = 'super_admin';
-        } else {
-            return res.status(403).json({ error: 'Kullanıcı kaydınız onaylı kullanıcılar arasında bulunamadı.' });
-        }
-    } catch (err) {
-        return res.status(500).json({ error: 'Kullanıcı yetkisi kontrol edilirken hata oluştu.', details: err.message });
-    }
-
-    const { action, payload } = req.body;
+    const { action, payload = {} } = req.body || {};
 
     if (!action) {
         return res.status(400).json({ error: 'Eylem (action) belirtilmemiş.' });
+    }
+
+    // Admin SDK gerektirmeyen güvenli kasa / PIN / GİB şifre aksiyonları (hem yerel hem bulutta çalışır)
+    if (action === 'verifyVaultPin') {
+        const nowSec = Math.floor(Date.now() / 1000);
+        const record = PIN_ATTEMPTS_MAP.get(callerUid) || { count: 0, lockoutUntil: 0 };
+
+        if (record.lockoutUntil > nowSec) {
+            const remaining = record.lockoutUntil - nowSec;
+            return res.status(429).json({
+                success: false,
+                locked: true,
+                lockoutRemaining: remaining,
+                error: `Çok fazla hatalı deneme. ${remaining} saniye bekleyin.`
+            });
+        }
+
+        const enteredPin = String(payload?.pin || '').trim();
+        const expectedHash = process.env.VAULT_PIN ? sha256Hex(process.env.VAULT_PIN.trim()) : DEFAULT_VAULT_PIN_SHA256;
+        const enteredHash = sha256Hex(enteredPin);
+
+        if (timingSafeHexEqual(enteredHash, expectedHash)) {
+            PIN_ATTEMPTS_MAP.delete(callerUid);
+            const expMs = Date.now() + 5 * 60 * 1000;
+            const secretSeed = process.env.VAULT_TOKEN_SECRET || expectedHash;
+            const sig = crypto.createHmac('sha256', secretSeed).update(`${callerUid}:${expMs}`).digest('hex').slice(0, 32);
+            return res.status(200).json({
+                success: true,
+                expiresAt: expMs,
+                unlockToken: `${expMs}.${sig}`
+            });
+        }
+
+        const nextCount = (record.lockoutUntil && record.lockoutUntil <= nowSec) ? 1 : (record.count + 1);
+        if (nextCount >= PIN_MAX_ATTEMPTS) {
+            const lockoutUntil = nowSec + PIN_LOCKOUT_SEC;
+            PIN_ATTEMPTS_MAP.set(callerUid, { count: nextCount, lockoutUntil });
+            return res.status(401).json({
+                success: false,
+                locked: true,
+                lockoutRemaining: PIN_LOCKOUT_SEC,
+                remainingAttempts: 0,
+                error: `5 kez hatalı girildi! ${PIN_LOCKOUT_SEC} saniye kilitlendi.`
+            });
+        }
+
+        PIN_ATTEMPTS_MAP.set(callerUid, { count: nextCount, lockoutUntil: 0 });
+        return res.status(401).json({
+            success: false,
+            locked: false,
+            remainingAttempts: PIN_MAX_ATTEMPTS - nextCount,
+            error: `Hatalı şifre! (Kalan hak: ${PIN_MAX_ATTEMPTS - nextCount})`
+        });
+    }
+
+    if (action === 'saveGibCredentials') {
+        if (!['super_admin', 'company_admin', 'admin'].includes(callerRole)) {
+            return res.status(403).json({ error: 'GİB ayarlarını güncellemek için yönetici yetkisi gereklidir.' });
+        }
+        const targetComp = (callerRole === 'super_admin' && payload?.companyId) ? payload.companyId : callerCompanyId;
+        if (!targetComp) {
+            return res.status(400).json({ error: 'Şirket kimliği belirlenemedi.' });
+        }
+        try {
+            const result = await saveCompanyGibCredentials(targetComp, {
+                gibUsername: payload?.gibUsername,
+                gibPassword: payload?.gibPassword,
+                gibTestMode: payload?.gibTestMode
+            }, caller.idToken);
+            return res.status(200).json({ success: true, hasPassword: result.hasPassword });
+        } catch (err) {
+            return res.status(500).json({ error: err.message || 'GİB kimlik bilgileri kaydedilemedi.' });
+        }
+    }
+
+    if (action === 'clearAdminLogs') {
+        if (!['super_admin', 'company_admin', 'admin'].includes(callerRole)) {
+            return res.status(403).json({ error: 'Log temizleme yetkiniz bulunmuyor.' });
+        }
+        const enteredPwd = String(payload?.password || '');
+        const expectedPwdHash = process.env.ADMIN_LOG_CLEAR_PASSWORD
+            ? sha256Hex(process.env.ADMIN_LOG_CLEAR_PASSWORD)
+            : DEFAULT_LOG_CLEAR_SHA256;
+
+        if (!timingSafeHexEqual(sha256Hex(enteredPwd), expectedPwdHash)) {
+            return res.status(401).json({ success: false, error: 'Hatalı güvenlik parolası.' });
+        }
+
+        const targetComp = (callerRole === 'super_admin' && payload?.companyId) ? payload.companyId : (callerCompanyId || 'inaner_logistics');
+        if (!db) {
+            return res.status(200).json({ success: true, deletedCount: 0, localMode: true });
+        }
+
+        try {
+            const logsSnap = await db.collection('admin_logs').where('companyId', '==', targetComp).limit(500).get();
+            let deletedCount = 0;
+            if (!logsSnap.empty) {
+                const batch = db.batch();
+                logsSnap.docs.forEach((d) => {
+                    batch.delete(d.ref);
+                    deletedCount += 1;
+                });
+                await batch.commit();
+            }
+            return res.status(200).json({ success: true, deletedCount });
+        } catch (err) {
+            return res.status(500).json({ error: 'Loglar silinirken hata oluştu.', details: err.message });
+        }
+    }
+
+    if (!db || !auth) {
+        return res.status(500).json({ error: 'Firebase Admin SDK yapılandırılmamış. Lütfen Vercel panelinden FIREBASE_PRIVATE_KEY ve FIREBASE_CLIENT_EMAIL değerlerini girin.' });
     }
 
     try {
@@ -155,9 +221,12 @@ export default async function handler(req, res) {
                 const pendingData = pendingSnapshot.data();
                 const targetCompanyId = assignedCompanyId || pendingData.companyId || callerCompanyId;
 
-                // Yetki Denetimi: Super Admin değilse ve kendi şirketinden değilse reddet
-                if (callerRole !== 'super_admin' && (!['company_admin', 'admin'].includes(callerRole) || callerCompanyId !== targetCompanyId)) {
-                    return res.status(403).json({ error: 'Bu kullanıcıyı onaylamak için yetkiniz yok.' });
+                // Yetki Denetimi: Super Admin değilse kendi şirketi dışına veya yönetici/super_admin rolüne onay veremez
+                if (
+                    callerRole !== 'super_admin' &&
+                    (!['company_admin', 'admin'].includes(callerRole) || callerCompanyId !== targetCompanyId || role === 'super_admin' || role === 'company_admin')
+                ) {
+                    return res.status(403).json({ error: 'Bu kullanıcıyı onaylamak veya bu rolü atamak için yetkiniz yok.' });
                 }
 
                 const email = `${pendingData.username}@inaner.com`;
@@ -373,15 +442,6 @@ export default async function handler(req, res) {
                 }
 
                 // Titreşim paterni
-                let vibratePatternArr = [200, 100, 200];
-                if (vibrationPattern === 'sos') {
-                    vibratePatternArr = [300, 100, 300, 100, 300, 200, 600, 100, 600, 100, 600, 200, 300, 100, 300];
-                } else if (vibrationPattern === 'general') {
-                    vibratePatternArr = [200];
-                } else if (vibrationPattern === 'silent') {
-                    vibratePatternArr = [];
-                }
-
                 // Push bildirim aksiyon butonları
                 const pushActions = [];
                 finalButtons.slice(0, 3).forEach(b => {

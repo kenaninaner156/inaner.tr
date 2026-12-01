@@ -6,12 +6,17 @@ import { useCompany } from './CompanyContext';
 import { useTruck } from './TruckContext';
 import { lockPinSession } from '../utils/pinSession';
 import { getGuardedUserConfig, findUserOwnTruck, clearGuardCooldowns } from '../utils/userTruckGuard';
+import { initAuthSessionCookieSync } from '../utils/authFetch';
 // eslint-disable-next-line react-refresh/only-export-components
 export const DataContext = createContext();
 
 export const DataProvider = ({ children }) => {
     const { activeCompanyId } = useCompany();
     const { activeTruckId, setActiveTruckId, trucks } = useTruck();
+
+    useEffect(() => {
+        initAuthSessionCookieSync();
+    }, []);
 
     // Göksel veya Mert giriş yaptığında kendi aracını otomatik seç
     useEffect(() => {
@@ -697,7 +702,8 @@ export const DataProvider = ({ children }) => {
 
         // 11.9 Company Notifications config
         const targetNotifCompany = activeCompanyId || currentSession?.companyId || 'inaner_logistics';
-        unsubs.push(onSnapshot(query(collection(db, 'company_notifications'), where('companyId', 'in', [targetNotifCompany, 'inaner_logistics', 'all'])), (snapshot) => {
+        const allowedNotifTargets = Array.from(new Set([targetNotifCompany, 'all']));
+        unsubs.push(onSnapshot(query(collection(db, 'company_notifications'), where('companyId', 'in', allowedNotifTargets)), (snapshot) => {
             const list = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
             const seen = new Set();
             const unique = [];
@@ -719,12 +725,16 @@ export const DataProvider = ({ children }) => {
             }, (e2) => console.warn('fallback company_notifications error:', e2)));
         }));
 
-        // 11.10 Personnel config
+        // 11.10 Personnel config (Birincil kaynak: personnel koleksiyonu; eski company_data/info ile ezilmez)
+        let hasCollectionPersonnel = false;
         unsubs.push(onSnapshot(query(collection(db, 'personnel'), where('companyId', '==', activeCompanyId)), (snapshot) => {
             const data = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
             data.sort((a, b) => (a.fullName || '').localeCompare(b.fullName || '', 'tr'));
             if (data.length > 0) {
+                hasCollectionPersonnel = true;
                 setPersonnelList(data);
+            } else {
+                hasCollectionPersonnel = false;
             }
         }, (err) => {
             console.warn('Personnel collection listener info (company_data fallback active):', err?.message || err);
@@ -737,7 +747,7 @@ export const DataProvider = ({ children }) => {
                 if (data.vehicleInfo) setVehicleInfo(prev => ({ ...prev, ...data.vehicleInfo }));
                 if (data.defaultInvoiceGroupingMode) setInvoiceGroupingMode(data.defaultInvoiceGroupingMode);
 
-                if (data.personnelList && Array.isArray(data.personnelList)) {
+                if (!hasCollectionPersonnel && data.personnelList && Array.isArray(data.personnelList)) {
                     setPersonnelList(data.personnelList);
                 }
 
@@ -1528,6 +1538,14 @@ export const DataProvider = ({ children }) => {
         addLog('CEZA_EKLE', `${penalty.type} | ₺${penalty.amount}`);
     };
 
+    const updatePenalty = async (id, updates) => {
+        if (!id) return;
+        const cleanUpdates = { ...updates };
+        delete cleanUpdates.id;
+        await updateDoc(doc(db, 'penalties', id), cleanUpdates);
+        addLog('CEZA_DUZENLE', `${updates.type || 'Ceza'} | ₺${updates.amount || 0}`, { table: 'penalties', id });
+    };
+
     const deletePenalty = async (id) => {
         const p = penalties.find(r => r.id === id);
         if (p) {
@@ -1689,14 +1707,9 @@ export const DataProvider = ({ children }) => {
     };
 
     const clearLog = async () => {
+        setAdminLog([]);
         try {
-            const querySnapshot = await getDocs(collection(db, 'admin_logs'));
-            const batch = writeBatch(db);
-            querySnapshot.docs.forEach((doc) => {
-                batch.delete(doc.ref);
-            });
-            await batch.commit();
-            addLog('LOG_TEMIZLE', 'Admin logları temizlendi');
+            await addLog('LOG_TEMIZLE', 'Admin logları temizlendi');
         } catch { /* empty */ }
     };
 
@@ -2102,11 +2115,11 @@ export const DataProvider = ({ children }) => {
         <DataContext.Provider value={{
             trips, addTrip, deleteTrip, editTrip, allCompanyTrips,
             fuelRecords, addFuel, deleteFuel, editFuel, allCompanyFuelRecords, allCompanyStations,
-            maintenanceRecords, addMaintenance, deleteMaintenance, updateMaintenance,
-            paymentRecords, addPayment, deletePayment, updatePayment,
+            maintenanceRecords, addMaintenance, deleteMaintenance, updateMaintenance, allCompanyMaintenance,
+            paymentRecords, addPayment, deletePayment, updatePayment, allCompanyPayments,
             vehicleInfo, updateVehicleInfo,
             mechanics, addMechanic, deleteMechanic, updateMechanic,
-            maintenanceFolders, addMaintenanceFolder, updateMaintenanceFolder, deleteMaintenanceFolder,
+            maintenanceFolders, addMaintenanceFolder, updateMaintenanceFolder, deleteMaintenanceFolder, allCompanyFolders,
             routes, addRoute, deleteRoute, updateRoutePrice,
             savedTrackingRoutes, addSavedTrackingRoute, deleteSavedTrackingRoute, updateSavedTrackingRoute,
             adminLog, addLog, clearLog, restoreData, rollbackEdit,
@@ -2118,7 +2131,7 @@ export const DataProvider = ({ children }) => {
             sparePartCategories, addSparePartCategory,
             periodicMaintenanceItems, updatePeriodicMaintenanceItems,
             maintenanceTypes, updateMaintenanceTypes,
-            penalties, addPenalty, deletePenalty, togglePenaltyPaid,
+            penalties, addPenalty, updatePenalty, deletePenalty, togglePenaltyPaid, allCompanyPenalties,
             invoices, addInvoice, updateInvoice, deleteInvoice,
             invoiceGroupingMode, setInvoiceGroupingMode,
             updateRoute,

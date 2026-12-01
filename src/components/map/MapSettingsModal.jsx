@@ -5,6 +5,7 @@ import { db } from '../../services/firebaseConfig';
 import { useCompany } from '../../context/CompanyContext';
 import { useTruck } from '../../context/TruckContext';
 import { DataContext } from '../../context/DataContext';
+import { authFetch } from '../../utils/authFetch';
 import L from 'leaflet';
 
 export default function MapSettingsModal({ onClose, onStartAddGeofence, onStartEditGeofence, unmappedActiveDeviceIds }) {
@@ -150,8 +151,12 @@ function DeviceTab({ unmappedActiveDeviceIds }) {
     if (!window.confirm(`"${deviceId}" cihazını canlı haritadan ve sistemden tamamen silmek istediğinize emin misiniz?`)) return;
     setSavingMapping(true);
     try {
+      // 0. Cloudflare Edge D1 ve bellek önbelleğinden sil (3.5 sn sonra geri gelmesini önler)
+      await authFetch(`https://inaner.tr/api/save-location?action=delete_device&deviceId=${encodeURIComponent(deviceId)}`, {
+        method: 'POST'
+      }).catch(() => {});
       // 1. live_positions'dan sil
-      await deleteDoc(doc(db, 'live_positions', deviceId));
+      await deleteDoc(doc(db, 'live_positions', deviceId)).catch(() => {});
       // 2. device_mappings'den sil
       const updated = { ...deviceMappings };
       delete updated[deviceId];

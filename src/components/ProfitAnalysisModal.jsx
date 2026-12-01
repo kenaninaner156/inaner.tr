@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, TrendingUp, TrendingDown, Wallet, Layers, Filter } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion'; // eslint-disable-line no-unused-vars
 import {
     BarChart,
     Bar,
@@ -25,6 +25,21 @@ const getWeekNumber = (d) => {
 
 const MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
+const toSafeNumber = (val) => {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+    if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (!trimmed) return 0;
+        // "12.450,75" Türkçe formatı veya standart "12450.75" desteği
+        const normalized = trimmed.includes(',') && trimmed.includes('.')
+            ? trimmed.replace(/\./g, '').replace(',', '.')
+            : (trimmed.includes(',') ? trimmed.replace(',', '.') : trimmed);
+        const parsed = parseFloat(normalized);
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+    return 0;
+};
+
 // Animasyon varyantları
 const containerVariants = {
     hidden: { opacity: 0 },
@@ -34,6 +49,55 @@ const containerVariants = {
 const itemVariants = {
     hidden: { opacity: 0, y: 15 },
     visible: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } }
+};
+
+const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+        const dataPoint = payload[0].payload;
+        return (
+            <div className="bg-[#0B0E14]/95 border border-white/5 rounded-2xl p-4 backdrop-blur-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] min-w-[220px]">
+                <p className="text-slate-400 text-[10px] font-bold mb-1 uppercase tracking-widest">{dataPoint.fullName}</p>
+                <p className="text-white text-sm font-semibold mb-4">{label}</p>
+                
+                <div className="space-y-2.5 mb-3 pb-3 border-b border-white/5">
+                    <div className="flex justify-between items-center text-sm">
+                        <span className="text-slate-500 font-medium">Gelir:</span>
+                        <span className="font-semibold text-emerald-400">₺{dataPoint.Gelir.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-sm">
+                        <span className="text-slate-500 font-medium">Gider:</span>
+                        <span className="font-semibold text-red-400">₺{dataPoint.Gider.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                </div>
+                
+                <div className="flex justify-between items-center text-base font-black">
+                    <span className="text-slate-300">Net:</span>
+                    <span className={dataPoint.Kar >= 0 ? "text-violet-400" : "text-orange-400"}>
+                        ₺{dataPoint.Kar.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
+                    </span>
+                </div>
+            </div>
+        );
+    }
+    return null;
+};
+
+const CustomActiveBar = (props) => {
+    const { x, y, width, height, payload } = props;
+    const isPositive = payload && payload.Kar >= 0;
+    const fill = isPositive ? 'url(#karGrad)' : 'url(#zararGrad)';
+    
+    return (
+        <Rectangle 
+            x={x} 
+            y={y} 
+            width={width} 
+            height={height} 
+            fill={fill}
+            fillOpacity={0.7}
+            radius={[4, 4, 4, 4]} 
+        />
+    );
 };
 
 const ProfitAnalysisModal = ({ isOpen, onClose, data }) => {
@@ -63,15 +127,16 @@ const ProfitAnalysisModal = ({ isOpen, onClose, data }) => {
                 groups[key] = { 
                     label: shortLabel, 
                     fullLabel: inv.docId || 'Fatura',
-                    sortKey: inv.startDate || inv.createdAt || '9999', 
-                    gelir: inv.grandTotal || inv.totalAmount || 0, 
+                    sortKey: String(inv.startDate || inv.createdAt || '9999'), 
+                    gelir: toSafeNumber(inv.grandTotal ?? inv.totalAmount ?? 0), 
                     gider: 0 
                 };
             });
         }
 
-        const addToGroup = (dateStr, type, amount) => {
-            if (!dateStr || isNaN(amount) || amount === 0) return;
+        const addToGroup = (dateStr, type, rawAmount) => {
+            const amount = toSafeNumber(rawAmount);
+            if (!dateStr || amount === 0) return;
             const d = new Date(dateStr);
             if (isNaN(d.getTime())) return;
 
@@ -134,15 +199,19 @@ const ProfitAnalysisModal = ({ isOpen, onClose, data }) => {
             penalties.filter(p => !p.deleted).forEach(p => addToGroup(p.date || p.createdAt, 'expense', p.amount || p.total || p.cost || 0));
         }
 
-        const sortedArray = Object.values(groups).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+        const sortedArray = Object.values(groups).sort((a, b) => String(a.sortKey).localeCompare(String(b.sortKey)));
 
-        return sortedArray.map(item => ({
-            name: item.label,
-            fullName: item.fullLabel,
-            Gelir: parseFloat(item.gelir.toFixed(2)),
-            Gider: parseFloat(item.gider.toFixed(2)),
-            Kar: parseFloat((item.gelir - item.gider).toFixed(2))
-        }));
+        return sortedArray.map(item => {
+            const gelirNum = toSafeNumber(item.gelir);
+            const giderNum = toSafeNumber(item.gider);
+            return {
+                name: item.label,
+                fullName: item.fullLabel,
+                Gelir: parseFloat(gelirNum.toFixed(2)),
+                Gider: parseFloat(giderNum.toFixed(2)),
+                Kar: parseFloat((gelirNum - giderNum).toFixed(2))
+            };
+        });
 
     }, [invoices, fuelRecords, maintenanceRecords, paymentRecords, penalties, viewMode, includeAll]);
 
@@ -156,55 +225,6 @@ const ProfitAnalysisModal = ({ isOpen, onClose, data }) => {
     }, [processedData]);
 
     if (!isOpen) return null;
-
-    const CustomTooltip = ({ active, payload, label }) => {
-        if (active && payload && payload.length) {
-            const dataPoint = payload[0].payload;
-            return (
-                <div className="bg-[#0B0E14]/95 border border-white/5 rounded-2xl p-4 backdrop-blur-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] min-w-[220px]">
-                    <p className="text-slate-400 text-[10px] font-bold mb-1 uppercase tracking-widest">{dataPoint.fullName}</p>
-                    <p className="text-white text-sm font-semibold mb-4">{label}</p>
-                    
-                    <div className="space-y-2.5 mb-3 pb-3 border-b border-white/5">
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-slate-500 font-medium">Gelir:</span>
-                            <span className="font-semibold text-emerald-400">₺{dataPoint.Gelir.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-slate-500 font-medium">Gider:</span>
-                            <span className="font-semibold text-red-400">₺{dataPoint.Gider.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
-                        </div>
-                    </div>
-                    
-                    <div className="flex justify-between items-center text-base font-black">
-                        <span className="text-slate-300">Net:</span>
-                        <span className={dataPoint.Kar >= 0 ? "text-violet-400" : "text-orange-400"}>
-                            ₺{dataPoint.Kar.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
-                        </span>
-                    </div>
-                </div>
-            );
-        }
-        return null;
-    };
-
-    const CustomActiveBar = (props) => {
-        const { x, y, width, height, payload } = props;
-        const isPositive = payload && payload.Kar >= 0;
-        const fill = isPositive ? 'url(#karGrad)' : 'url(#zararGrad)';
-        
-        return (
-            <Rectangle 
-                x={x} 
-                y={y} 
-                width={width} 
-                height={height} 
-                fill={fill}
-                fillOpacity={0.7}
-                radius={[4, 4, 4, 4]} 
-            />
-        );
-    };
 
     const modalContent = (
         <AnimatePresence>

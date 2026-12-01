@@ -2,6 +2,7 @@
 import admin from 'firebase-admin';
 import { db } from '../lib/firebaseAdmin.js';
 import cameraStreamHandler from '../lib/cameraStreamHandler.js';
+import { requireApprovedUser } from '../lib/apiAuth.js';
 
 function getHaversineKm(lat1, lon1, lat2, lon2) {
     if (lat1 === undefined || lon1 === undefined || lat2 === undefined || lon2 === undefined) return 0;
@@ -12,11 +13,32 @@ function getHaversineKm(lat1, lon1, lat2, lon2) {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-const CAMERA_ACTIONS = new Set(['live', 'history', 'history_stream', 'close_stream', 'command', 'location', 'telemetry', 'period_telemetry', 'track_history', 'alarms', 'proxy_flv', 'wakeup', 'enable_audio', 'snap', 'proxy_img', 'calibrate', 'health_check']);
+const CAMERA_ACTIONS = new Set(['live', 'history', 'history_stream', 'close_stream', 'command', 'location', 'telemetry', 'period_telemetry', 'track_history', 'alarms', 'proxy_flv', 'wakeup', 'enable_audio', 'snap', 'proxy_img', 'calibrate', 'health_check', 'status_led', 'reboot', 'data_usage']);
+const ADMIN_CAMERA_ACTIONS = new Set(['command', 'reboot', 'calibrate', 'status_led']);
 
 export default async function handler(req, res) {
     const reqData = { ...(req.query || {}), ...(req.body || {}) };
+    const EXPECTED_TOKEN = process.env.TRACKER_TOKEN || "inaner123";
+
     if (reqData.__camera === '1' || CAMERA_ACTIONS.has(reqData.action) || req.url?.startsWith('/api/camera-stream')) {
+        if (req.method === 'OPTIONS') {
+            return cameraStreamHandler(req, res);
+        }
+
+        // Cloudflare Edge periyodik GPS senkronu (sadece salt-okunur telemetri sync_gps=1 ve geçerli dahili token ile)
+        const isInternalEdgeSync =
+            reqData.action === 'telemetry' &&
+            reqData.sync_gps === '1' &&
+            req.headers?.['x-edge-internal'] === '1' &&
+            (req.headers?.['x-tracker-token'] === EXPECTED_TOKEN || reqData.token === EXPECTED_TOKEN);
+
+        if (!isInternalEdgeSync) {
+            const caller = await requireApprovedUser(req, res, {
+                adminOnly: ADMIN_CAMERA_ACTIONS.has(reqData.action)
+            });
+            if (!caller) return;
+        }
+
         return cameraStreamHandler(req, res);
     }
     if (req.method !== 'GET' && req.method !== 'POST') {
@@ -24,7 +46,6 @@ export default async function handler(req, res) {
     }
 
     const data = { ...req.query, ...(req.body || {}) };
-    const EXPECTED_TOKEN = process.env.TRACKER_TOKEN || "inaner123"; 
     
     if (data.token !== EXPECTED_TOKEN) {
         return res.status(401).json({ error: 'Yetkisiz islem. Gecersiz token.' });
@@ -101,9 +122,10 @@ export default async function handler(req, res) {
         }
     }
 
-    // Discord Webhook Bildirim Yardımcısı
-    const DISCORD_WEBHOOK = process.env.DISCORD_WEBHOOK_URL || "https://discord.com/api/webhooks/1517513169105453076/EINW0QQLQqMD-Nnl1LTNPIIC-d2oX1_qTns9JZXL4bX2qqLibE1NIG98E0--efZSrcyc";
+    // Discord Webhook Bildirim Yardımcısı (Ortam değişkeninden okunur)
+    const DISCORD_WEBHOOK = process.env.DISCORD_WEBHOOK_URL || '';
     const notifyDiscord = async (msg) => {
+        if (!DISCORD_WEBHOOK) return;
         try {
             await fetch(DISCORD_WEBHOOK, {
                 method: 'POST',

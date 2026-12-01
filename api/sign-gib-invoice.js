@@ -1,7 +1,14 @@
-import { db, adminAuth } from '../lib/firebaseAdmin.js';
+/* global Buffer */
+import { db } from '../lib/firebaseAdmin.js';
+import { requireApprovedUser, setStrictCors } from '../lib/apiAuth.js';
+import { getCompanyGibCredentials } from '../lib/gibSecrets.js';
 import { EInvoiceApi } from 'e-fatura';
 
 export default async function handler(req, res) {
+    setStrictCors(req, res);
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
@@ -11,31 +18,14 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Gerekli parametreler eksik (invoiceId, code, oid).' });
     }
 
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
-    const token = authHeader.split('Bearer ')[1];
-
-    let decodedToken;
-    try {
-        decodedToken = await adminAuth.verifyIdToken(token);
-    } catch (err) {
-        return res.status(401).json({ error: 'Gecersiz veya suresi dolmus ID Token.', details: err.message });
+    if (!db) {
+        return res.status(500).json({ error: 'Firebase Admin SDK baslatilamadi.' });
     }
 
-    const callerUid = decodedToken.uid;
+    const caller = await requireApprovedUser(req, res, { adminOnly: true });
+    if (!caller) return;
 
-    let callerCompanyId = null;
-    try {
-        const callerDoc = await db.collection('approved_users').doc(callerUid).get();
-        if (callerDoc.exists) {
-            callerCompanyId = callerDoc.data().companyId || null;
-        }
-    } catch (err) {
-        return res.status(500).json({ error: 'Kullanici yetkisi kontrol edilirken hata olustu.' });
-    }
-
+    const callerCompanyId = caller.companyId;
     if (!callerCompanyId) {
         return res.status(403).json({ error: 'Bagli oldugunuz bir sirket bulunamadi.' });
     }
@@ -58,17 +48,8 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Bu faturanin GIB uzerinde taslagi bulunmuyor.' });
         }
 
-        // 2. Get Company GIB Credentials
-        const companySettingsDocId = callerCompanyId === 'inaner_logistics' ? 'info' : `${callerCompanyId}_info`;
-        const settingsDoc = await db.collection('company_data').doc(companySettingsDocId).get();
-        if (!settingsDoc.exists) {
-            return res.status(404).json({ error: 'Sirket GIB ayarlari bulunamadi.' });
-        }
-
-        const settingsData = settingsDoc.data();
-        const gibUsername = settingsData.gibUsername;
-        const gibPassword = settingsData.gibPassword;
-        const gibTestMode = settingsData.gibTestMode || false;
+        // 2. Get Company GIB Credentials from isolated vault
+        const { gibUsername, gibPassword, gibTestMode = false } = await getCompanyGibCredentials(callerCompanyId, caller.idToken);
 
         if (!gibUsername || !gibPassword) {
             return res.status(400).json({ error: 'GIB portal bilgileri eksik.' });
@@ -210,20 +191,31 @@ export default async function handler(req, res) {
             updatePayload.grandTotal = gibAmount;
         }
 
+        const resolvedGibUuid = basicInvoice?.uuid || basicInvoice?.ettn || invoiceData.gibUuid;
+        const resolvedDocNo = basicInvoice?.documentNumber || basicInvoice?.belgeNumarasi || invoiceData.gibInvoiceNo || '';
+        if (resolvedGibUuid) {
+            updatePayload.gibUuid = resolvedGibUuid;
+        }
+        if (resolvedDocNo) {
+            updatePayload.gibInvoiceNo = resolvedDocNo;
+        }
+
         try {
-            const htmlString = await api.getInvoiceHtml(uuid, true, false);
+            const htmlString = await api.getInvoiceHtml(resolvedGibUuid, true, false);
             if (htmlString) {
-                const currentFiles = invoiceData.files || [];
-                const docNumber = basicInvoice.documentNumber || basicInvoice.belgeNumarasi || invoiceData.invoiceNo || 'GIB';
+                const currentFiles = Array.isArray(invoiceData.files) ? invoiceData.files : [];
+                const docNumber = resolvedDocNo || invoiceData.invoiceNo || 'GIB';
+                const targetFileName = `${docNumber}_e-Arsiv.html`;
                 const base64Data = 'data:text/html;charset=utf-8;base64,' + Buffer.from(htmlString).toString('base64');
                 const officialFile = {
                     id: Date.now(),
-                    name: `${docNumber}_e-Arsiv.html`,
+                    name: targetFileName,
                     type: 'text/html',
                     size: Buffer.byteLength(htmlString, 'utf8'),
                     data: base64Data
                 };
-                updatePayload.files = [...currentFiles, officialFile];
+                const filteredExisting = currentFiles.filter(f => f?.name !== targetFileName);
+                updatePayload.files = [...filteredExisting, officialFile];
             }
         } catch (fetchErr) {
             console.warn("[sign-gib-invoice] Auto-attach official invoice failed:", fetchErr.message);
@@ -231,13 +223,13 @@ export default async function handler(req, res) {
 
         await invoiceRef.update(updatePayload);
 
-        try { await api.logout(); } catch (e) {}
+        try { await api.logout(); } catch { /* ignore */ }
 
-        return res.status(200).json({ success: true });
+        return res.status(200).json({ success: true, gibUuid: resolvedGibUuid });
     } catch (err) {
         console.error("GIB Imzalama hatasi:", err);
         if (api) {
-            try { await api.logout(); } catch (e) {}
+            try { await api.logout(); } catch { /* ignore */ }
         }
         
         let errorMessage = err.message || 'GIB faturasi imzalanirken hata olustu.';

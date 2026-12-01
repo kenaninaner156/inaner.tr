@@ -25,6 +25,7 @@ import CustomSelect from './CustomSelect';
 import FileUpload from './FileUpload';
 import { parseTonnageInTons } from '../utils/tonnageUtils';
 import { tutarYazıyla } from '../utils/numberToWords';
+import { authFetch } from '../utils/authFetch';
 
 const TEVKIFAT_CODES = [
     { code: '624', rate: 20, label: '624 - Yük Taşımacılığı Hizmeti (2/10 - %20)' },
@@ -97,7 +98,7 @@ const formatInvoicePeriod = (startDateStr, endDateStr) => {
 };
 
 const EArsiv = ({ onOpenMenu, isMobile }) => {
-    const { invoices, addLog, routeHistory, saveRouteHistory, fuelRecords, allCompanyFuelRecords } = useContext(DataContext);
+    const { invoices, addLog, routeHistory, saveRouteHistory, fuelRecords, allCompanyFuelRecords, trips, allCompanyTrips, routes } = useContext(DataContext);
     const { activeCompanyId } = useCompany();
     const { trucks } = useTruck();
 
@@ -116,6 +117,7 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
     // Settings state
     const [gibUsername, setGibUsername] = useState('');
     const [gibPassword, setGibPassword] = useState('');
+    const [gibHasSavedPassword, setGibHasSavedPassword] = useState(false);
     const [gibTestMode, setGibTestMode] = useState(true);
     const [gibClients, setGibClients] = useState({});
     
@@ -252,7 +254,8 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
             if (snap.exists()) {
                 const data = snap.data();
                 setGibUsername(data.gibUsername || '');
-                setGibPassword(data.gibPassword || '');
+                setGibPassword('');
+                setGibHasSavedPassword(Boolean(data.gibHasPassword || data.gibPassword));
                 setGibTestMode(data.gibTestMode ?? true);
                 setGibClients(data.gibClients || {});
                 
@@ -392,10 +395,36 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
                 setGibClients(updatedClients);
             }
 
+            // GİB şifresini genel company_data yerine izole sunucu kasasına kaydet
+            const secretRes = await authFetch('/api/admin-action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'saveGibCredentials',
+                    payload: {
+                        companyId: activeCompanyId,
+                        gibUsername: gibUsername.trim(),
+                        gibPassword: gibPassword.trim(),
+                        gibTestMode
+                    }
+                })
+            });
+            const secretJson = await secretRes.json().catch(() => ({}));
+            if (!secretRes.ok) {
+                throw new Error(secretJson.error || 'GİB kimlik bilgileri güvenli kasaya kaydedilemedi.');
+            }
+            if (secretJson.hasPassword !== undefined) {
+                setGibHasSavedPassword(Boolean(secretJson.hasPassword));
+            } else if (gibPassword.trim()) {
+                setGibHasSavedPassword(true);
+            }
+            setGibPassword('');
+
             const docRef = doc(db, 'company_data', docId);
             await setDoc(docRef, {
                 gibUsername: gibUsername.trim(),
-                gibPassword: gibPassword.trim(),
+                gibHasPassword: Boolean(secretJson.hasPassword || gibHasSavedPassword || gibPassword.trim()),
+                gibPassword: deleteField(),
                 gibTestMode: gibTestMode,
                 gibClients: updatedClients,
                 // Save default preferences
@@ -705,7 +734,7 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
 
 
     const handleForceGibLogout = async () => {
-        if (!gibUsername || !gibPassword) {
+        if (!gibUsername || (!gibHasSavedPassword && !gibPassword.trim())) {
             setForceLogoutStatus({ type: 'error', message: 'Lütfen önce yukarıdan GİB Kullanıcı Kodu ve Şifrenizi kaydedin.' });
             return;
         }
@@ -1065,7 +1094,7 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
     };
 
     const handleOpenSendModal = (invoice) => {
-        if (!gibUsername || !gibPassword) {
+        if (!gibUsername || (!gibHasSavedPassword && !gibPassword.trim())) {
             showToast('warning', "Lütfen önce 'Bağlantı Ayarları' sekmesinden GİB Kullanıcı Kodu ve Şifrenizi kaydedin.");
             setActiveSubTab('settings');
             return;
@@ -1352,14 +1381,16 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-            const res = await fetch('/api/check-gib-status', {
+            const healthPayload = { gibTestMode };
+            if (gibPassword.trim()) {
+                healthPayload.gibUsername = gibUsername.trim();
+                healthPayload.gibPassword = gibPassword.trim();
+            }
+
+            const res = await authFetch('/api/check-gib-status', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    gibUsername,
-                    gibPassword,
-                    gibTestMode
-                }),
+                body: JSON.stringify(healthPayload),
                 signal: controller.signal
             });
             clearTimeout(timeoutId);
@@ -1400,8 +1431,8 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
         });
     }, [activeInvoices, routeHistory]);
 
-    // Yıllık Finansal Özet Hesaplamaları (2026)
-    const currentYear = 2026;
+    // Yıllık Finansal Özet Hesaplamaları
+    const currentYear = new Date().getFullYear();
     const currentYearInvoices = useMemo(() => {
         return activeInvoices.filter(inv => {
             const d = inv.startDate || inv.periodStart || inv.date || '';
@@ -1420,6 +1451,10 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
         return (allCompanyFuelRecords && allCompanyFuelRecords.length > 0) ? allCompanyFuelRecords : (fuelRecords || []);
     }, [allCompanyFuelRecords, fuelRecords]);
 
+    const companyTripsList = useMemo(() => {
+        return (allCompanyTrips && allCompanyTrips.length > 0) ? allCompanyTrips : (trips || []);
+    }, [allCompanyTrips, trips]);
+
     const totalYearFuel = useMemo(() => {
         return (companyFuelList || [])
             .filter(f => {
@@ -1437,8 +1472,7 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
         return Math.max(0, Math.min(100, (net / totalYearRevenue) * 100));
     }, [totalYearRevenue, totalYearFuel]);
 
-    // Haftalık Finansal Performans Grafiği Verisi (Eskiden yeniye kronolojik sıralı)
-    // 2026 Yılı Aylık Konsolide Finansal Performans Grafiği (Ocak - Aralık)
+    // Aylık Konsolide Finansal Performans & 4 Katmanlı Akıllı Aylık Beklenti Motoru
     const chartData = useMemo(() => {
         const monthsShort = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
         const monthsFull = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -1447,25 +1481,60 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
         const realYear = now.getFullYear();
         const realMonth = now.getMonth();
 
-        const parseDayFromDateStr = (dateStr, targetYear, targetMonthIndex) => {
+        // Saat dilimi kayması olmadan yerel tarih ayrıştırıcı
+        const parseLocalDate = (dateStr) => {
             if (!dateStr) return null;
             try {
-                if (typeof dateStr === 'string' && dateStr.includes('.')) {
-                    const parts = dateStr.split('.');
-                    if (parts.length === 3) {
-                        const day = parseInt(parts[0], 10);
-                        const month = parseInt(parts[1], 10) - 1;
-                        const year = parseInt(parts[2], 10);
-                        if (year === targetYear && month === targetMonthIndex && !isNaN(day)) {
-                            return day;
+                if (typeof dateStr === 'string') {
+                    const trimmed = dateStr.trim();
+                    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+                        const [y, m, d] = trimmed.slice(0, 10).split('-').map(Number);
+                        if (y && m && d) {
+                            const dt = new Date(y, m - 1, d, 12, 0, 0);
+                            return {
+                                year: y,
+                                monthIndex: m - 1,
+                                day: d,
+                                dayOfWeek: dt.getDay(),
+                                dateKey: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+                                timeMs: dt.getTime()
+                            };
+                        }
+                    }
+                    if (trimmed.includes('.')) {
+                        const parts = trimmed.split('.');
+                        if (parts.length === 3) {
+                            const d = parseInt(parts[0], 10);
+                            const m = parseInt(parts[1], 10);
+                            const y = parseInt(parts[2], 10);
+                            if (y && m && d) {
+                                const dt = new Date(y, m - 1, d, 12, 0, 0);
+                                return {
+                                    year: y,
+                                    monthIndex: m - 1,
+                                    day: d,
+                                    dayOfWeek: dt.getDay(),
+                                    dateKey: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+                                    timeMs: dt.getTime()
+                                };
+                            }
                         }
                     }
                 }
-                const d = new Date(dateStr);
-                if (!isNaN(d.getTime())) {
-                    if (d.getFullYear() === targetYear && d.getMonth() === targetMonthIndex) {
-                        return d.getDate();
-                    }
+                const dt = new Date(dateStr);
+                if (!isNaN(dt.getTime())) {
+                    const y = dt.getFullYear();
+                    const m = dt.getMonth();
+                    const d = dt.getDate();
+                    const localNoon = new Date(y, m, d, 12, 0, 0);
+                    return {
+                        year: y,
+                        monthIndex: m,
+                        day: d,
+                        dayOfWeek: localNoon.getDay(),
+                        dateKey: `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+                        timeMs: localNoon.getTime()
+                    };
                 }
             } catch {
                 return null;
@@ -1473,110 +1542,626 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
             return null;
         };
 
-        const rawList = monthsShort.map((mShort, mIndex) => {
-            // 1. Bu aya ait faturaları bul (Konsolide - Tüm şirket faturaları)
-            const monthInvoices = (activeInvoices || []).filter(inv => {
-                const dStr = inv.startDate || inv.periodStart || inv.date || '';
-                if (!dStr) return false;
-                const d = new Date(dStr);
-                return d.getFullYear() === currentYear && d.getMonth() === mIndex;
+        const normalizePlate = (p) => String(p || '').replace(/\s+/g, '').toUpperCase();
+        const plateToTruckId = new Map();
+        (trucks || []).forEach(t => {
+            if (t?.id && t?.plate) {
+                plateToTruckId.set(normalizePlate(t.plate), t.id);
+            }
+        });
+
+        const resolveTruckKey = (rec, fallbackTruckId = null) => {
+            if (rec?.truckId && trucksMap.has(rec.truckId)) return rec.truckId;
+            if (rec?.truckPlate) {
+                const matchedId = plateToTruckId.get(normalizePlate(rec.truckPlate));
+                if (matchedId) return matchedId;
+            }
+            if (rec?.truckId) return rec.truckId;
+            if (fallbackTruckId) return fallbackTruckId;
+            return 'default_truck';
+        };
+
+        // Güzergah birim fiyat (Matrah) ve güzergah mesafe (KM) hafızası
+        const normRoute = (from, to) => `${String(from || '').trim().toLocaleLowerCase('tr-TR')}|||${String(to || '').trim().toLocaleLowerCase('tr-TR')}`;
+        const routePriceMap = new Map();
+        const routeKmMap = new Map();
+
+        Object.entries(routeHistory || {}).forEach(([k, val]) => {
+            const up = Number(val?.unitPrice) || 0;
+            if (up > 0) {
+                routePriceMap.set(k, up);
+                const [f, t] = k.split('|||');
+                routePriceMap.set(normRoute(f, t), up);
+            }
+        });
+
+        (routes || []).forEach(r => {
+            const key = normRoute(r?.from, r?.to);
+            const rp = Number(r?.lastPrice ?? r?.price) || 0;
+            if (rp > 0 && !routePriceMap.has(key)) {
+                routePriceMap.set(key, rp);
+            }
+            const rKm = Number(r?.km) || 0;
+            if (rKm > 0 && !routeKmMap.has(key)) {
+                routeKmMap.set(key, rKm);
+            }
+        });
+
+        // Geçmiş seferlerden bilinen güzergah KM değerlerini ve ID haritasını tamamla
+        const validAllTrips = (companyTripsList || []).filter(t => !t.deleted && t.date);
+        const tripByIdMap = new Map();
+        validAllTrips.forEach(t => {
+            if (t.id) tripByIdMap.set(t.id, t);
+            const tKm = parseFloat(String(t.km || '').replace(/\./g, '').replace(',', '.')) || 0;
+            if (tKm > 0 && t.from && t.to) {
+                const key = normRoute(t.from, t.to);
+                if (!routeKmMap.has(key)) routeKmMap.set(key, tKm);
+            }
+        });
+
+        const getRouteUnitPrice = (from, to) => {
+            const exactKey = `${String(from || '').trim()}|||${String(to || '').trim()}`;
+            return routePriceMap.get(exactKey) || routePriceMap.get(normRoute(from, to)) || 0;
+        };
+
+        const getTripKnownKm = (trip) => {
+            const directKm = parseFloat(String(trip?.km || '').replace(/\./g, '').replace(',', '.')) || 0;
+            if (directKm > 0) return directKm;
+            return routeKmMap.get(normRoute(trip?.from, trip?.to)) || 0;
+        };
+
+        // Faturaya girmiş seferlerin ID kümesi (mükerrer sayımı %100 engeller)
+        const invoicedTripIds = new Set();
+        (activeInvoices || []).forEach(inv => {
+            (inv.trips || []).forEach(t => {
+                if (t?.id) invoicedTripIds.add(t.id);
+            });
+        });
+
+        // Tüm birleşik sefer havuzundan (son 90 gün / cari yıl) Pazar günü çalışma ağırlığını (w_pazar) ölç
+        const sundayWeight = (() => {
+            const dayCounts = new Map();
+            validAllTrips.forEach(t => {
+                const info = parseLocalDate(t.date);
+                if (!info || info.year !== currentYear) return;
+                dayCounts.set(info.dateKey, (dayCounts.get(info.dateKey) || 0) + 1);
+            });
+            if (dayCounts.size < 14) return 0.5;
+
+            const activeMonths = new Set([...dayCounts.keys()].map(k => k.slice(0, 7)));
+            let sunTotalTrips = 0;
+            let sunDays = 0;
+            let wkTotalTrips = 0;
+            let wkDays = 0;
+
+            activeMonths.forEach(ym => {
+                const [y, m] = ym.split('-').map(Number);
+                const maxD = (y === realYear && (m - 1) === realMonth) ? now.getDate() : new Date(y, m, 0).getDate();
+                for (let d = 1; d <= maxD; d++) {
+                    const dt = new Date(y, m - 1, d, 12, 0, 0);
+                    const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    const c = dayCounts.get(key) || 0;
+                    if (dt.getDay() === 0) {
+                        sunDays += 1;
+                        sunTotalTrips += c;
+                    } else {
+                        wkDays += 1;
+                        wkTotalTrips += c;
+                    }
+                }
             });
 
-            // Aylık Toplam Hakediş
+            const avgWk = wkDays > 0 ? (wkTotalTrips / wkDays) : 0;
+            const avgSun = sunDays > 0 ? (sunTotalTrips / sunDays) : 0;
+            if (avgWk <= 0) return 1.0;
+            return Math.min(1.0, Math.max(0.1, avgSun / avgWk));
+        })();
+
+        const calcWeightedDays = (year, mIdx, startDay, endDay) => {
+            if (endDay < startDay) return 0;
+            let total = 0;
+            for (let d = startDay; d <= endDay; d++) {
+                const dow = new Date(year, mIdx, d, 12, 0, 0).getDay();
+                total += (dow === 0 ? sundayWeight : 1.0);
+            }
+            return total;
+        };
+
+        // Araç bazlı kronolojik yakıt ve sefer indeksleri (Depo Doluluk & Tüketim Motoru için)
+        const allFuelByTruck = new Map();
+        (companyFuelList || []).forEach(f => {
+            if (f.deleted || !f.date) return;
+            const dInfo = parseLocalDate(f.date);
+            if (!dInfo) return;
+            const tKey = resolveTruckKey(f);
+            if (!allFuelByTruck.has(tKey)) allFuelByTruck.set(tKey, []);
+            const parsedOdo = f.odometer ? parseFloat(String(f.odometer).replace(/\./g, '').replace(',', '.')) : 0;
+            allFuelByTruck.get(tKey).push({
+                ...f,
+                dInfo,
+                parsedOdo: parsedOdo > 0 ? parsedOdo : 0,
+                parsedLiters: parseFloat(f.liters) || 0,
+                parsedPrice: Number(f.price) || Number(f.totalAmount) || 0
+            });
+        });
+
+        allFuelByTruck.forEach(list => {
+            list.sort((a, b) => {
+                if (a.dInfo.timeMs !== b.dInfo.timeMs) return a.dInfo.timeMs - b.dInfo.timeMs;
+                if (a.parsedOdo !== b.parsedOdo) return a.parsedOdo - b.parsedOdo;
+                return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+            });
+        });
+
+        const allTripsByTruck = new Map();
+        validAllTrips.forEach(t => {
+            const dInfo = parseLocalDate(t.date);
+            if (!dInfo) return;
+            const tKey = resolveTruckKey(t);
+            if (!allTripsByTruck.has(tKey)) allTripsByTruck.set(tKey, []);
+            allTripsByTruck.get(tKey).push({ ...t, dInfo });
+        });
+
+        // Araç bazlı tüketim profili: L/km, TL/Lt, Sefer başına kalibre edilmiş Litre ve Depo Kapasitesi
+        const resolveDefaultTankCap = (truckObj, tKey) => {
+            const explicit = Number(truckObj?.tankCapacity);
+            if (explicit >= 200) return explicit;
+            const tag = `${truckObj?.plate || ''} ${truckObj?.brand || ''} ${tKey || ''}`.toUpperCase();
+            if (tag.includes('FTN') || tag.includes('STRALIS') || tag.includes('IVECO') || tag.includes('İVECO')) return 710;
+            if (tag.includes('CVA') || tag.includes('ACTROS') || tag.includes('ACROS') || tag.includes('1845')) return 570;
+            return 600;
+        };
+
+        const getTruckFuelProfile = (tKey, targetYear, targetMonthIdx) => {
+            const truckObj = trucksMap.get(tKey);
+            const tankCap = resolveDefaultTankCap(truckObj, tKey);
+            const fList = allFuelByTruck.get(tKey) || [];
+            const tList = allTripsByTruck.get(tKey) || [];
+
+            let lastFullOdo = null;
+            let lastFullTime = null;
+            let accLiters = 0;
+            const intervals = [];
+
+            fList.forEach(r => {
+                if (r.parsedOdo > 0 && !r.isPartial) {
+                    if (lastFullOdo && r.parsedOdo > lastFullOdo) {
+                        const dist = r.parsedOdo - lastFullOdo;
+                        const totLit = accLiters + r.parsedLiters;
+                        const lPer100 = dist > 0 ? (totLit / dist) * 100 : 0;
+                        if (dist > 0 && dist < 15000 && lPer100 >= 15 && lPer100 <= 65) {
+                            const cycleTrips = tList.filter(tr => tr.dInfo.timeMs > lastFullTime && tr.dInfo.timeMs <= r.dInfo.timeMs);
+                            intervals.push({
+                                year: r.dInfo.year,
+                                dist,
+                                liters: totLit,
+                                tripsCount: cycleTrips.length
+                            });
+                        }
+                        lastFullOdo = r.parsedOdo;
+                        lastFullTime = r.dInfo.timeMs;
+                        accLiters = 0;
+                    } else if (!lastFullOdo) {
+                        lastFullOdo = r.parsedOdo;
+                        lastFullTime = r.dInfo.timeMs;
+                        accLiters = 0;
+                    } else {
+                        accLiters += r.parsedLiters;
+                    }
+                } else if (lastFullOdo) {
+                    accLiters += r.parsedLiters;
+                }
+            });
+
+            const recentIntervals = intervals.filter(iv => iv.year === targetYear);
+            const activeIntervals = recentIntervals.length >= 2 ? recentIntervals : intervals;
+
+            let litersPerKm = 0.32;
+            if (activeIntervals.length > 0) {
+                const sumLit = activeIntervals.reduce((s, iv) => s + iv.liters, 0);
+                const sumDist = activeIntervals.reduce((s, iv) => s + iv.dist, 0);
+                if (sumDist > 0) litersPerKm = sumLit / sumDist;
+            }
+
+            const withTrips = activeIntervals.filter(iv => iv.tripsCount > 0);
+            let calibratedLitersPerTrip = null;
+            if (withTrips.length > 0) {
+                const sLit = withTrips.reduce((s, iv) => s + iv.liters, 0);
+                const sTrp = withTrips.reduce((s, iv) => s + iv.tripsCount, 0);
+                if (sTrp > 0) {
+                    calibratedLitersPerTrip = Math.min(450, Math.max(15, sLit / sTrp));
+                }
+            }
+
+            // Ay içi ortalama net motorin birim fiyatı (TL/Lt)
+            const monthReceipts = fList.filter(r => r.dInfo.year === targetYear && r.dInfo.monthIndex === targetMonthIdx && r.parsedLiters > 0 && r.parsedPrice > 0);
+            let pricePerLiter = 44.85;
+            if (monthReceipts.length > 0) {
+                const sP = monthReceipts.reduce((s, r) => s + r.parsedPrice, 0);
+                const sL = monthReceipts.reduce((s, r) => s + r.parsedLiters, 0);
+                if (sL > 0) pricePerLiter = sP / sL;
+            } else {
+                const recentPriced = fList.filter(r => r.parsedLiters > 0 && r.parsedPrice > 0).slice(-5);
+                if (recentPriced.length > 0) {
+                    const sP = recentPriced.reduce((s, r) => s + r.parsedPrice, 0);
+                    const sL = recentPriced.reduce((s, r) => s + r.parsedLiters, 0);
+                    if (sL > 0) pricePerLiter = sP / sL;
+                }
+            }
+
+            const estimateTripsLiters = (segmentTrips) => {
+                if (!segmentTrips || segmentTrips.length === 0) return 0;
+                let totalLit = 0;
+                segmentTrips.forEach(tr => {
+                    const km = getTripKnownKm(tr);
+                    if (km > 0) {
+                        totalLit += km * litersPerKm;
+                    } else if (calibratedLitersPerTrip) {
+                        totalLit += calibratedLitersPerTrip;
+                    } else {
+                        totalLit += 250 * litersPerKm;
+                    }
+                });
+                return totalLit;
+            };
+
+            return { tankCap, litersPerKm, pricePerLiter, calibratedLitersPerTrip, estimateTripsLiters };
+        };
+
+        // Katman 3: Belirli bir aracın [1 .. cutoffDay] aralığında GERÇEKTE YAKTIĞI mazot tutarı ve anlık depo doluluğu
+        const computeTruckBurnedFuel = (tKey, targetYear, targetMonthIdx, cutoffDay, monthTripsForTruck) => {
+            const profile = getTruckFuelProfile(tKey, targetYear, targetMonthIdx);
+            const { tankCap, pricePerLiter, estimateTripsLiters } = profile;
+            const fList = allFuelByTruck.get(tKey) || [];
+            const tList = allTripsByTruck.get(tKey) || [];
+
+            const monthStartMs = new Date(targetYear, targetMonthIdx, 1, 0, 0, 0).getTime();
+            const windowReceipts = fList.filter(r =>
+                r.dInfo.year === targetYear &&
+                r.dInfo.monthIndex === targetMonthIdx &&
+                r.dInfo.day <= cutoffDay
+            );
+            const windowTrips = (monthTripsForTruck || []).filter(tr => tr.day <= cutoffDay);
+            const fullIndices = [];
+            windowReceipts.forEach((r, idx) => {
+                if (!r.isPartial) fullIndices.push(idx);
+            });
+
+            // Pencere içinde henüz hiç tam dolum yoksa (önceki ayın deposundan harcıyor veya sadece kısmi aldı)
+            if (fullIndices.length === 0) {
+                const burnedLt = estimateTripsLiters(windowTrips);
+                const partialSumCost = windowReceipts.reduce((s, r) => s + r.parsedPrice, 0);
+                const partialSumLt = windowReceipts.reduce((s, r) => s + r.parsedLiters, 0);
+                const burnedCost = burnedLt > 0 ? (burnedLt * pricePerLiter) : partialSumCost;
+                const estTankLt = Math.max(0, Math.min(tankCap, tankCap * 0.7 - burnedLt + partialSumLt));
+                return {
+                    burnedCost,
+                    tankFillPct: Math.round((estTankLt / tankCap) * 100)
+                };
+            }
+
+            // 1) Ay başı ilk tam dolum kırpması (Geçen aydan devreden eksik depo payının ayrıştırılması)
+            const firstFullIdx = fullIndices[0];
+            const firstFull = windowReceipts[firstFullIdx];
+            const firstCycleReceipts = windowReceipts.slice(0, firstFullIdx + 1);
+            const firstCycleCost = firstCycleReceipts.reduce((s, r) => s + r.parsedPrice, 0);
+            const firstCycleLiters = firstCycleReceipts.reduce((s, r) => s + r.parsedLiters, 0);
+
+            const prevFulls = fList.filter(r => r.dInfo.timeMs < monthStartMs && !r.isPartial);
+            const prevLastFull = prevFulls.length > 0 ? prevFulls[prevFulls.length - 1] : null;
+            const headTripsCurr = windowTrips.filter(tr => tr.day <= firstFull.dInfo.day);
+            const burnCurrHeadLt = estimateTripsLiters(headTripsCurr);
+
+            let headBurnedCost = firstCycleCost;
+            if (prevLastFull && (firstFull.dInfo.timeMs - prevLastFull.dInfo.timeMs) <= 45 * 86400000) {
+                const prevTailTrips = tList.filter(tr => tr.dInfo.timeMs > prevLastFull.dInfo.timeMs && tr.dInfo.timeMs < monthStartMs);
+                const prevTailPartialsLt = fList
+                    .filter(r => r.isPartial && r.dInfo.timeMs > prevLastFull.dInfo.timeMs && r.dInfo.timeMs < monthStartMs)
+                    .reduce((s, r) => s + r.parsedLiters, 0);
+                const burnPrevTailLt = Math.max(0, estimateTripsLiters(prevTailTrips) - prevTailPartialsLt);
+                const totalSpanLt = burnPrevTailLt + burnCurrHeadLt;
+
+                if (totalSpanLt > 0) {
+                    const rawCarryoverLt = firstCycleLiters * (burnPrevTailLt / totalSpanLt);
+                    const cappedCarryoverLt = Math.min(tankCap, Math.max(0, rawCarryoverLt));
+                    const effectiveCurrRatio = firstCycleLiters > 0
+                        ? Math.max(0, (firstCycleLiters - cappedCarryoverLt) / firstCycleLiters)
+                        : 1;
+                    headBurnedCost = firstCycleCost * effectiveCurrRatio;
+                } else if (firstFull.dInfo.day === 1 && headTripsCurr.length === 0) {
+                    headBurnedCost = 0;
+                }
+            } else if (firstFull.dInfo.day <= 5 && burnCurrHeadLt > 0 && firstCycleLiters > burnCurrHeadLt * 1.35) {
+                headBurnedCost = Math.min(firstCycleCost, burnCurrHeadLt * pricePerLiter);
+            }
+
+            // 2) Ay içi kapanmış tam dolum döngüleri (firstFull -> lastFull arası %100 kesin tüketim)
+            const lastFullIdx = fullIndices[fullIndices.length - 1];
+            const lastFull = windowReceipts[lastFullIdx];
+            const midReceipts = windowReceipts.slice(firstFullIdx + 1, lastFullIdx + 1);
+            const midBurnedCost = midReceipts.reduce((s, r) => s + r.parsedPrice, 0);
+
+            // 3) Son tam dolum sonrası açık depo tüketimi (lastFull.day < day <= cutoffDay)
+            const afterLastFullReceipts = windowReceipts.slice(lastFullIdx + 1);
+            const partialAfterLt = afterLastFullReceipts.reduce((s, r) => s + r.parsedLiters, 0);
+            const tailTrips = windowTrips.filter(tr => tr.day > lastFull.dInfo.day && tr.day <= cutoffDay);
+            const tailBurnedLt = Math.min(tankCap + partialAfterLt, estimateTripsLiters(tailTrips));
+            const tailBurnedCost = tailBurnedLt * pricePerLiter;
+
+            const estTankLt = Math.max(0, Math.min(tankCap, tankCap - tailBurnedLt + partialAfterLt));
+            const tankFillPct = Math.round((estTankLt / tankCap) * 100);
+
+            return {
+                burnedCost: headBurnedCost + midBurnedCost + tailBurnedCost,
+                tankFillPct
+            };
+        };
+
+        const rawList = monthsShort.map((mShort, mIndex) => {
+            // 1. Bu aya ait resmi kesilmiş faturalar
+            const monthInvoices = (activeInvoices || []).filter(inv => {
+                const dInfo = parseLocalDate(inv.startDate || inv.periodStart || inv.date || '');
+                return dInfo && dInfo.year === currentYear && dInfo.monthIndex === mIndex;
+            });
+
             const monthIncome = monthInvoices.reduce((sum, inv) => {
                 const est = getInvoiceEstimate(inv);
                 return sum + (est?.amount || 0);
             }, 0);
 
-            // Aylık Toplam Sefer & Tonaj
             const monthTripsCount = monthInvoices.reduce((sum, inv) => sum + (inv.trips?.length || 0), 0);
             const monthTotalTons = monthInvoices.reduce((sum, inv) => {
-                const t = (inv.trips && inv.trips.length > 0) ? inv.trips.reduce((acc, trip) => acc + parseTonnageInTons(trip.tonnage), 0) : (inv.totalTonnage || 0);
+                const t = (inv.trips && inv.trips.length > 0)
+                    ? inv.trips.reduce((acc, trip) => acc + parseTonnageInTons(trip.tonnage), 0)
+                    : (inv.totalTonnage || 0);
                 return sum + t;
             }, 0);
 
-            // 2. Bu aya ait akaryakıt fişlerini bul (Konsolide - Tüm filo araçlarının mazot gideri)
-            const monthFuelRecords = (companyFuelList || [])
-                .filter(f => {
-                    if (f.deleted) return false;
-                    if (!f.date) return false;
-                    const d = new Date(f.date);
-                    return d.getFullYear() === currentYear && d.getMonth() === mIndex;
-                });
+            // 2. Bu aya ait kesilmiş mazot fişleri
+            const monthFuelRecords = (companyFuelList || []).filter(f => {
+                if (f.deleted || !f.date) return false;
+                const dInfo = parseLocalDate(f.date);
+                return dInfo && dInfo.year === currentYear && dInfo.monthIndex === mIndex;
+            });
 
             const monthFuel = monthFuelRecords
                 .reduce((sum, f) => sum + (Number(f.price) || Number(f.totalAmount) || 0), 0);
 
-            // Bu aya girilen en son veri gününü tespit et (seferler, faturalar, akaryakıt fişleri)
-            let maxDay = 0;
-            monthInvoices.forEach(inv => {
-                [inv.endDate, inv.periodEnd, inv.startDate, inv.periodStart, inv.date].forEach(ds => {
-                    const day = parseDayFromDateStr(ds, currentYear, mIndex);
-                    if (day) maxDay = Math.max(maxDay, day);
-                });
-                (inv.trips || []).forEach(t => {
-                    const day = parseDayFromDateStr(t.date, currentYear, mIndex);
-                    if (day) maxDay = Math.max(maxDay, day);
-                });
+            // 3. Bu aya ait kesilmemiş (Fatura Bekleyen) seferler
+            const monthUninvoicedTrips = validAllTrips.filter(t => {
+                if (invoicedTripIds.has(t.id) || t.status === 'Fatura Kesildi') return false;
+                const dInfo = parseLocalDate(t.date);
+                return dInfo && dInfo.year === currentYear && dInfo.monthIndex === mIndex;
             });
 
-            monthFuelRecords.forEach(f => {
-                const day = parseDayFromDateStr(f.date, currentYear, mIndex);
-                if (day) maxDay = Math.max(maxDay, day);
-            });
-
-            // Ayın toplam gün sayısı (Örn: 28, 29, 30, 31)
             const daysInMonth = new Date(currentYear, mIndex + 1, 0).getDate();
+            const incomeRounded = Math.round(monthIncome);
+            const fuelRounded = Math.round(monthFuel);
 
             return {
                 mIndex,
                 name: mShort,
                 fullName: monthsFull[mIndex],
-                income: Math.round(monthIncome),
-                fuel: Math.round(monthFuel),
-                net: Math.round(monthIncome - monthFuel),
+                income: incomeRounded,
+                fuel: fuelRounded,
+                net: incomeRounded - fuelRounded,
                 invoiceCount: monthInvoices.length,
                 tripsCount: monthTripsCount,
+                uninvoicedCount: monthUninvoicedTrips.length,
                 totalTons: monthTotalTons.toFixed(1),
-                maxDay,
+                monthInvoices,
+                monthFuelRecords,
+                monthUninvoicedTrips,
                 daysInMonth
             };
-        }).filter(m => m.income > 0 || m.fuel > 0);
+        }).filter(m => m.income > 0 || m.fuel > 0 || m.uninvoicedCount > 0);
 
-        // Yalnızca son tamamlanmamış ve en az 10 günlük veri girilmiş ayı tespit et
+        // Yalnızca son tamamlanmamış ayı projeksiyon adayı olarak belirle
         const lastMonth = rawList.length > 0 ? rawList[rawList.length - 1] : null;
-        let eligibleMonthIndex = -1;
+        let projectionResult = null;
 
         if (lastMonth) {
-            const isPastMonth = currentYear < realYear || (currentYear === realYear && lastMonth.mIndex < realMonth);
-            const activeDay = lastMonth.maxDay > 0 
-                ? lastMonth.maxDay 
-                : (currentYear === realYear && lastMonth.mIndex === realMonth ? now.getDate() : 0);
+            const mIdx = lastMonth.mIndex;
+            const isPastMonth = currentYear < realYear || (currentYear === realYear && mIdx < realMonth);
 
-            if (!isPastMonth && activeDay < lastMonth.daysInMonth && activeDay >= 10) {
-                eligibleMonthIndex = lastMonth.mIndex;
+            if (!isPastMonth) {
+                // Ay içindeki tüm seferleri (Faturalanmış + Fatura Bekleyen) araç ve gün bazında birleştir
+                const fallbackRevPerTon = (() => {
+                    const totTons = parseFloat(lastMonth.totalTons) || 0;
+                    return (totTons > 0 && lastMonth.income > 0) ? (lastMonth.income / totTons) : 0;
+                })();
+
+                const unifiedMonthTrips = [];
+
+                // A) Faturalanmış seferler (Fatura tutarına birebir ölçekli)
+                lastMonth.monthInvoices.forEach(inv => {
+                    const invTotal = getInvoiceEstimate(inv)?.amount || 0;
+                    const invTrips = inv.trips || [];
+                    if (invTrips.length > 0) {
+                        const rawEstimates = invTrips.map(t => {
+                            const tons = parseTonnageInTons(t.tonnage);
+                            const up = getRouteUnitPrice(t.from, t.to);
+                            return (up > 0 && tons > 0) ? (tons * up * 1.16) : 0;
+                        });
+                        const rawSum = rawEstimates.reduce((s, v) => s + v, 0);
+                        const invTonsSum = invTrips.reduce((s, t) => s + parseTonnageInTons(t.tonnage), 0);
+
+                        invTrips.forEach((rawT, idx) => {
+                            const t = (rawT?.id && tripByIdMap.get(rawT.id))
+                                ? { ...tripByIdMap.get(rawT.id), ...rawT }
+                                : rawT;
+                            const dInfo = parseLocalDate(t.date || inv.endDate || inv.startDate);
+                            const day = (dInfo && dInfo.year === currentYear && dInfo.monthIndex === mIdx)
+                                ? dInfo.day
+                                : (parseLocalDate(inv.endDate)?.day || 1);
+                            let share = 0;
+                            if (rawSum > 0) {
+                                share = invTotal * (rawEstimates[idx] / rawSum);
+                            } else if (invTonsSum > 0) {
+                                share = invTotal * (parseTonnageInTons(t.tonnage) / invTonsSum);
+                            } else {
+                                share = invTotal / invTrips.length;
+                            }
+                            unifiedMonthTrips.push({
+                                ...t,
+                                day,
+                                truckKey: resolveTruckKey(t, inv.truckId),
+                                revenue: share,
+                                isUninvoiced: false
+                            });
+                        });
+                    } else if (invTotal > 0) {
+                        const sDay = parseLocalDate(inv.startDate)?.day || 1;
+                        const eDay = parseLocalDate(inv.endDate)?.day || sDay;
+                        const span = Math.max(1, eDay - sDay + 1);
+                        for (let d = sDay; d <= eDay; d++) {
+                            unifiedMonthTrips.push({
+                                day: d,
+                                truckKey: inv.truckId || 'default_truck',
+                                revenue: invTotal / span,
+                                km: 0,
+                                tonnage: 0,
+                                isUninvoiced: false
+                            });
+                        }
+                    }
+                });
+
+                // Bilinen sefer başına ortalama hakediş (fiyatı henüz girilmemiş yeni güzergahlar için yedek)
+                const fallbackRevPerTrip = unifiedMonthTrips.length > 0
+                    ? (unifiedMonthTrips.reduce((s, t) => s + t.revenue, 0) / unifiedMonthTrips.length)
+                    : 0;
+
+                // B) Kesilmemiş (Fatura Bekleyen) seferler (Güzergah hafızasından %16 net KDV dahil fiyatlandırılır)
+                lastMonth.monthUninvoicedTrips.forEach(t => {
+                    const dInfo = parseLocalDate(t.date);
+                    if (!dInfo) return;
+                    const tons = parseTonnageInTons(t.tonnage);
+                    const up = getRouteUnitPrice(t.from, t.to);
+                    let estRev = 0;
+                    if (up > 0 && tons > 0) {
+                        estRev = tons * up * 1.16;
+                    } else if (tons > 0 && fallbackRevPerTon > 0) {
+                        estRev = tons * fallbackRevPerTon;
+                    } else {
+                        estRev = fallbackRevPerTrip;
+                    }
+                    unifiedMonthTrips.push({
+                        ...t,
+                        day: dInfo.day,
+                        truckKey: resolveTruckKey(t),
+                        revenue: estRev,
+                        isUninvoiced: true
+                    });
+                });
+
+                // Katman 1: Araç bazlı son veri günü (D_k) ve Ortak Senkronize Kesim Günü (T_ortak = min)
+                const tripsByTruckInMonth = new Map();
+                const lastDayByTruck = new Map();
+
+                unifiedMonthTrips.forEach(tr => {
+                    if (!tripsByTruckInMonth.has(tr.truckKey)) tripsByTruckInMonth.set(tr.truckKey, []);
+                    tripsByTruckInMonth.get(tr.truckKey).push(tr);
+                    const prevMax = lastDayByTruck.get(tr.truckKey) || 0;
+                    if (tr.day > prevMax) lastDayByTruck.set(tr.truckKey, tr.day);
+                });
+
+                const allTruckEntries = [...lastDayByTruck.entries()].filter(([, d]) => d > 0);
+                const realTruckEntries = allTruckEntries.filter(([tKey]) => tKey !== 'default_truck');
+                const truckEntries = realTruckEntries.length > 0 ? realTruckEntries : allTruckEntries;
+
+                if (truckEntries.length > 0) {
+                    const maxTruckDay = Math.max(...truckEntries.map(([, d]) => d));
+                    // En son veri gününe 5 gün mesafedeki aktif araçları ortak kesim penceresine al (örn: FTN=24, CVA=22 -> T_ortak=22)
+                    const syncedTruckKeys = truckEntries
+                        .filter(([tKey, d]) => {
+                            const tObj = trucksMap.get(tKey);
+                            if (tObj?.status === 'maintenance' && (maxTruckDay - d) > 3) return false;
+                            return (maxTruckDay - d) <= 5;
+                        })
+                        .map(([tKey]) => tKey);
+
+                    const stoppedTruckKeys = truckEntries
+                        .filter(([tKey]) => !syncedTruckKeys.includes(tKey))
+                        .map(([tKey]) => tKey);
+
+                    const commonCutoffDay = Math.min(
+                        ...syncedTruckKeys.map(tKey => lastDayByTruck.get(tKey))
+                    );
+
+                    // Ay henüz tamamlanmamışsa ve ortak kesim günü en az 7 güne ulaştıysa projeksiyon üret
+                    if (commonCutoffDay >= 7 && commonCutoffDay < lastMonth.daysInMonth) {
+                        let syncedIncome = 0;
+                        let syncedBurnedFuel = 0;
+                        const tankPcts = [];
+
+                        const keysForSyncedCalc = (realTruckEntries.length > 0 && tripsByTruckInMonth.has('default_truck'))
+                            ? [...syncedTruckKeys, 'default_truck']
+                            : syncedTruckKeys;
+
+                        keysForSyncedCalc.forEach(tKey => {
+                            const tTrips = tripsByTruckInMonth.get(tKey) || [];
+                            const revUpToCutoff = tTrips
+                                .filter(tr => tr.day <= commonCutoffDay)
+                                .reduce((s, tr) => s + (tr.revenue || 0), 0);
+                            const fuelRes = computeTruckBurnedFuel(tKey, currentYear, mIdx, commonCutoffDay, tTrips);
+
+                            syncedIncome += revUpToCutoff;
+                            syncedBurnedFuel += fuelRes.burnedCost;
+                            if (tKey !== 'default_truck' && typeof fuelRes.tankFillPct === 'number') {
+                                tankPcts.push(fuelRes.tankFillPct);
+                            }
+                        });
+
+                        // Uzun süreli yatan / bakımda olan araç varsa yalnız gerçekleşen netini sabit ekle
+                        let stoppedNet = 0;
+                        stoppedTruckKeys.forEach(tKey => {
+                            const stopDay = lastDayByTruck.get(tKey) || commonCutoffDay;
+                            const tTrips = tripsByTruckInMonth.get(tKey) || [];
+                            const rev = tTrips.reduce((s, tr) => s + (tr.revenue || 0), 0);
+                            const fuelRes = computeTruckBurnedFuel(tKey, currentYear, mIdx, stopDay, tTrips);
+                            stoppedNet += (rev - fuelRes.burnedCost);
+                        });
+
+                        const syncedNet = syncedIncome - syncedBurnedFuel;
+                        const elapsedWeighted = calcWeightedDays(currentYear, mIdx, 1, commonCutoffDay);
+                        const remainingWeighted = calcWeightedDays(currentYear, mIdx, commonCutoffDay + 1, lastMonth.daysInMonth);
+
+                        if (elapsedWeighted > 0) {
+                            const dailyWeightedNetRate = syncedNet / elapsedWeighted;
+                            const projectedTotalNet = Math.round(stoppedNet + syncedNet + (dailyWeightedNetRate * remainingWeighted));
+                            const avgTankPct = tankPcts.length > 0
+                                ? Math.round(tankPcts.reduce((s, v) => s + v, 0) / tankPcts.length)
+                                : null;
+
+                            projectionResult = {
+                                mIndex: mIdx,
+                                projectedNet: projectedTotalNet,
+                                commonCutoffDay,
+                                avgTankPct
+                            };
+                        }
+                    }
+                }
             }
         }
 
         return rawList.map(m => {
-            const hasProjection = m.mIndex === eligibleMonthIndex;
-            const activeDay = m.maxDay > 0 
-                ? m.maxDay 
-                : (currentYear === realYear && m.mIndex === realMonth ? now.getDate() : 0);
-
-            const projectedNet = hasProjection && activeDay > 0
-                ? Math.round((m.net / activeDay) * m.daysInMonth)
-                : null;
+            const isProjected = projectionResult && projectionResult.mIndex === m.mIndex;
+            const cleanItem = { ...m };
+            delete cleanItem.monthInvoices;
+            delete cleanItem.monthFuelRecords;
+            delete cleanItem.monthUninvoicedTrips;
 
             return {
-                ...m,
-                hasProjection,
-                projectedNet,
-                daysEntered: activeDay,
-                daysInMonth: m.daysInMonth
+                ...cleanItem,
+                hasProjection: Boolean(isProjected),
+                projectedNet: isProjected ? projectionResult.projectedNet : null,
+                daysEntered: isProjected ? projectionResult.commonCutoffDay : 0,
+                avgTankPct: isProjected ? projectionResult.avgTankPct : null
             };
         });
-    }, [activeInvoices, currentYear, routeHistory, companyFuelList]);
+    }, [activeInvoices, currentYear, routeHistory, routes, companyFuelList, companyTripsList, trucks, trucksMap]);
 
     // Recharts YAxis domain([0, 'auto']) ile tam eşleşen tavan değer (curveY hesabı için)
     const chartNiceMax = useMemo(() => {
@@ -1649,7 +2234,10 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
                     {/* Aylık Beklenti: SADECE son tamamlanmamış ayda tek satır olarak gösterilir */}
                     {hasProjection && projectedNet !== null && (
                         <div className="flex items-center justify-between gap-3 whitespace-nowrap">
-                            <span className="text-slate-400 font-medium shrink-0" title={`${data?.daysEntered}/${data?.daysInMonth} gün baz alındı`}>
+                            <span
+                                className="text-slate-400 font-medium shrink-0"
+                                title={`Ortak kesim: ${data?.daysEntered}/${data?.daysInMonth} gün${data?.avgTankPct != null ? ` · Tahmini Depo: %${data.avgTankPct}` : ''}`}
+                            >
                                 Aylık Beklenti:
                             </span>
                             <span className="font-mono font-medium text-slate-300 tabular-nums shrink-0">
@@ -2582,11 +3170,11 @@ const EArsiv = ({ onOpenMenu, isMobile }) => {
                                                         <label className="block text-[11px] font-medium text-slate-400 mb-1.5 h-4">GİB Portal Şifresi</label>
                                                         <input
                                                             type="password"
-                                                            required
+                                                            required={!gibHasSavedPassword}
                                                             value={gibPassword}
                                                             onChange={(e) => setGibPassword(e.target.value)}
                                                             className="w-full h-8 bg-[#0d1117] border border-white/[0.08] text-white rounded-xl px-3 text-xs focus:border-amber-500 outline-none"
-                                                            placeholder="••••••••"
+                                                            placeholder={gibHasSavedPassword ? '•••••••• (Kayıtlı)' : '••••••••'}
                                                         />
                                                     </div>
                                                 </div>

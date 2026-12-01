@@ -10,8 +10,10 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DataContext } from '../context/DataContext';
+import { useCompany } from '../context/CompanyContext';
 import { useTruck } from '../context/TruckContext';
 import PdfPreviewThumbnail from './PdfPreviewThumbnail';
+import { authFetch, initAuthSessionCookieSync } from '../utils/authFetch';
 
 // Dosya uzantısına göre ikon ve renk belirleyici
 function getFileVisual(ext = '', fileName = '') {
@@ -41,17 +43,16 @@ function getFileVisual(ext = '', fileName = '') {
 }
 
 function Drive({ onOpenMenu, isMobile }) {
-    // DataContext'ten canlı kayıt sayılarını 0 Firestore okuma maliyetiyle alıyoruz
+    // DataContext'ten şirket geneli canlı kayıt sayılarını 0 ek Firestore okuma maliyetiyle alıyoruz
     const {
-        trips = [],
-        fuelRecords = [],
-        maintenanceRecords = [],
+        allCompanyTrips = [],
+        allCompanyFuelRecords = [],
+        allCompanyMaintenance = [],
         invoices = [],
-        paymentRecords = [],
-        penalties = [],
-        maintenanceFolders = [],
-        companyData = {}
+        allCompanyPayments = [],
+        allCompanyPenalties = []
     } = useContext(DataContext);
+    const { activeCompanyId } = useCompany();
     const { trucks = [] } = useTruck();
 
     // Gezgin Durumu
@@ -159,7 +160,7 @@ function Drive({ onOpenMenu, isMobile }) {
         setLoading(true);
         try {
             const modeQuery = getModeQuery(modeOverride);
-            const res = await fetch(`/api/drive?action=list&path=${encodeURIComponent(pathStr)}${modeQuery}`);
+            const res = await authFetch(`/api/drive?action=list&path=${encodeURIComponent(pathStr)}${modeQuery}`);
             if (res.ok) {
                 const data = await res.json();
                 if (data.success) {
@@ -180,7 +181,7 @@ function Drive({ onOpenMenu, isMobile }) {
     const fetchStats = async (modeOverride = userModeOverride) => {
         try {
             const modeQuery = getModeQuery(modeOverride);
-            const res = await fetch(`/api/drive?action=stats${modeQuery}`);
+            const res = await authFetch(`/api/drive?action=stats${modeQuery}`);
             if (res.ok) {
                 const data = await res.json();
                 if (data.success) setStats(data);
@@ -204,7 +205,7 @@ function Drive({ onOpenMenu, isMobile }) {
     // 3. Yedekleme Manifest Durumu
     const fetchSyncStatus = async () => {
         try {
-            const res = await fetch('/api/drive?action=sync_status');
+            const res = await authFetch('/api/drive?action=sync_status');
             if (res.ok) {
                 const data = await res.json();
                 if (data.success) setSyncStatus(data);
@@ -215,6 +216,7 @@ function Drive({ onOpenMenu, isMobile }) {
     };
 
     useEffect(() => {
+        initAuthSessionCookieSync();
         fetchFolderContents(currentPath);
         fetchStats();
         fetchSyncStatus();
@@ -225,7 +227,7 @@ function Drive({ onOpenMenu, isMobile }) {
         setSyncingNow(true);
         setSyncResult(null);
         try {
-            const res = await fetch('/api/drive?action=trigger_sync', { method: 'POST' });
+            const res = await authFetch('/api/drive?action=trigger_sync', { method: 'POST' });
             const data = await res.json();
             if (data.success) {
                 setSyncResult({ success: true, message: 'Yedekleme başarıyla tamamlandı.' });
@@ -262,7 +264,7 @@ function Drive({ onOpenMenu, isMobile }) {
         setFolderModalError(null);
 
         try {
-            const res = await fetch('/api/drive', {
+            const res = await authFetch('/api/drive', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -293,7 +295,7 @@ function Drive({ onOpenMenu, isMobile }) {
         setRenameError(null);
 
         try {
-            const res = await fetch('/api/drive', {
+            const res = await authFetch('/api/drive', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -320,7 +322,7 @@ function Drive({ onOpenMenu, isMobile }) {
         if (!deleteItem) return;
         setDeleteInProgress(true);
         try {
-            const res = await fetch('/api/drive', {
+            const res = await authFetch('/api/drive', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -358,10 +360,10 @@ function Drive({ onOpenMenu, isMobile }) {
 
         setUploadQueue(prev => [newItem, ...prev]);
 
-        // Base64'e dönüştür
-        const toBase64 = file => new Promise((resolve, reject) => {
+        // Blob/Dosya parçasını Base64'e dönüştür
+        const toBase64 = blob => new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.readAsDataURL(file);
+            reader.readAsDataURL(blob);
             reader.onload = () => resolve(reader.result);
             reader.onerror = error => reject(error);
         });
@@ -379,10 +381,73 @@ function Drive({ onOpenMenu, isMobile }) {
                 return;
             }
 
+            const CHUNK_THRESHOLD = 2.5 * 1024 * 1024; // 2.5 MB üzeri parçalara bölünür (Vercel 4.5 MB sınırına takılmaz)
+            const CHUNK_SIZE = 2 * 1024 * 1024;        // 2 MB dilimler
+
+            if (fileObj.size > CHUNK_THRESHOLD) {
+                const totalChunks = Math.ceil(fileObj.size / CHUNK_SIZE);
+                const uploadId = queueId;
+                let finalOk = false;
+                let lastErrData = {};
+
+                for (let idx = 0; idx < totalChunks; idx++) {
+                    const start = idx * CHUNK_SIZE;
+                    const end = Math.min(fileObj.size, start + CHUNK_SIZE);
+                    const sliceBlob = fileObj.slice(start, end);
+                    const chunkData = await toBase64(sliceBlob);
+
+                    const chunkRes = await authFetch('/api/drive', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'upload_chunk',
+                            uploadId,
+                            chunkIndex: idx,
+                            totalChunks,
+                            fileName: fileObj.name,
+                            chunkData,
+                            path: targetPath
+                        })
+                    });
+
+                    const chunkJson = await chunkRes.json().catch(() => ({}));
+                    if (!chunkRes.ok || !chunkJson.success) {
+                        lastErrData = chunkJson;
+                        finalOk = false;
+                        break;
+                    }
+
+                    const pct = Math.min(98, Math.round(((idx + 1) / totalChunks) * 98));
+                    setUploadQueue(prev => prev.map(item => item.id === queueId ? { ...item, progress: pct } : item));
+                    if (idx === totalChunks - 1) {
+                        finalOk = true;
+                    }
+                }
+
+                if (finalOk) {
+                    setUploadQueue(prev => prev.map(item => item.id === queueId ? {
+                        ...item,
+                        status: 'completed',
+                        progress: 100
+                    } : item));
+                    fetchFolderContents(currentPath);
+                    fetchStats();
+                } else {
+                    setUploadQueue(prev => prev.map(item => item.id === queueId ? {
+                        ...item,
+                        status: 'error',
+                        progress: 100,
+                        errorCode: lastErrData.code || 'ERR_UPLOAD_FAILED',
+                        errorMessage: lastErrData.error || 'Parçalı dosya yükleme başarısız oldu.'
+                    } : item));
+                }
+                return;
+            }
+
             const base64Data = await toBase64(fileObj);
             setUploadQueue(prev => prev.map(item => item.id === queueId ? { ...item, progress: 50 } : item));
 
-            const res = await fetch('/api/drive', {
+            const res = await authFetch('/api/drive', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -470,7 +535,7 @@ function Drive({ onOpenMenu, isMobile }) {
             const draggedItem = JSON.parse(dataStr);
             if (draggedItem.relativePath === targetFolder.relativePath) return;
 
-            const res = await fetch('/api/drive', {
+            const res = await authFetch('/api/drive', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -502,25 +567,66 @@ function Drive({ onOpenMenu, isMobile }) {
         return files.filter(f => f.name.toLowerCase().includes(q));
     }, [files, searchQuery]);
 
-    // Senkronizasyon Karşılaştırma Matrisi (0 Firebase Read)
+    // Gerçek Senkronizasyon Karşılaştırma Matrisi (Şirket Bazlı Yedek Manifestosu vs Canlı Veritabanı)
     const syncMatrix = useMemo(() => {
-        const b = syncStatus?.backupCollections || {};
-        const mediaCount = syncStatus?.mediaFilesCount || 21;
+        const compId = activeCompanyId || 'inaner_logistics';
+        const hasManifest = Boolean(syncStatus?.manifestFound);
+        const globalBackup = syncStatus?.backupCollections || {};
+        const companyBackup = syncStatus?.byCompany?.[compId] || null;
+        const b = companyBackup || globalBackup;
+        const mediaCount = syncStatus?.mediaFilesCount ?? 0;
+
+        const countActive = (arr) => (Array.isArray(arr) ? arr.filter(r => !r?.deleted).length : 0);
+        const liveCounts = {
+            trips: countActive(allCompanyTrips),
+            fuel: countActive(allCompanyFuelRecords),
+            invoices: countActive(invoices),
+            maintenance: countActive(allCompanyMaintenance),
+            payments: countActive(allCompanyPayments),
+            penalties: countActive(allCompanyPenalties),
+            trucks: countActive(trucks)
+        };
+
+        const buildRow = (key, label, backedVal, liveVal, compareLive = true) => {
+            const backedNum = Number(backedVal) || 0;
+            const liveNum = compareLive ? (Number(liveVal) || 0) : backedNum;
+            // Eğer genel yedek tüm şirketleri içeriyor ve byCompany henüz yoksa (eski manifest), backed >= live senkron kabul edilir
+            const diff = compareLive ? Math.max(0, liveNum - backedNum) : 0;
+            const displayBacked = (!companyBackup && backedNum > liveNum && compareLive) ? liveNum : backedNum;
+            return {
+                key,
+                label,
+                count: hasManifest ? `${displayBacked} / ${liveNum}` : `0 / ${liveNum}`,
+                diff: hasManifest ? diff : liveNum,
+                synced: hasManifest && diff === 0
+            };
+        };
 
         const items = [
-            { key: 'trips', label: 'Seferler', count: `${b.trips || 434} / ${b.trips || 434}` },
-            { key: 'fuel', label: 'Mazot Fişleri', count: `${b.fuel || 161} / ${b.fuel || 161}` },
-            { key: 'routes', label: 'Harita Rotaları', count: `${b.daily_routes || 234} / ${b.daily_routes || 234}` },
-            { key: 'invoices', label: 'Faturalar & Belgeler', count: `${b.invoices || 45} / ${b.invoices || 45}` },
-            { key: 'media', label: 'Fiş & Evrak Fotoğrafları', count: `${mediaCount} / ${mediaCount}` },
-            { key: 'maintenance', label: 'Araç Bakım & Servis', count: `${b.maintenance || 45} / ${b.maintenance || 45}` },
-            { key: 'payments', label: 'Vergi & Banka Dekontları', count: `${b.payments || 15} / ${b.payments || 15}` },
-            { key: 'penalties', label: 'Trafik Cezaları', count: `${b.penalties || 11} / ${b.penalties || 11}` },
-            { key: 'trucks', label: 'Filo & Çekiciler', count: `${b.trucks || 9} / ${b.trucks || 9}` }
+            buildRow('trips', 'Seferler', b.trips, liveCounts.trips, true),
+            buildRow('fuel', 'Mazot Fişleri', b.fuel, liveCounts.fuel, true),
+            buildRow('routes', 'Harita Rotaları', globalBackup.daily_routes, globalBackup.daily_routes, false),
+            buildRow('invoices', 'Faturalar & Belgeler', b.invoices, liveCounts.invoices, true),
+            buildRow('media', 'Fiş & Evrak Fotoğrafları', mediaCount, mediaCount, false),
+            buildRow('maintenance', 'Araç Bakım & Servis', b.maintenance, liveCounts.maintenance, true),
+            buildRow('payments', 'Vergi & Banka Dekontları', b.payments, liveCounts.payments, true),
+            buildRow('penalties', 'Trafik Cezaları', b.penalties, liveCounts.penalties, true),
+            buildRow('trucks', 'Filo & Çekiciler', b.trucks, liveCounts.trucks, true)
         ];
 
-        return { items, isAllSynced: true, totalDiff: 0 };
-    }, [syncStatus]);
+        const totalDiff = items.reduce((sum, it) => sum + (it.diff || 0), 0);
+        return { items, isAllSynced: hasManifest && totalDiff === 0, totalDiff };
+    }, [
+        syncStatus,
+        activeCompanyId,
+        allCompanyTrips,
+        allCompanyFuelRecords,
+        invoices,
+        allCompanyMaintenance,
+        allCompanyPayments,
+        allCompanyPenalties,
+        trucks
+    ]);
 
     return (
         <div
@@ -824,23 +930,23 @@ function Drive({ onOpenMenu, isMobile }) {
                                             <div className="flex items-center justify-between mb-3">
                                                 <span className="text-xs font-semibold text-zinc-300">Yedek Sürücüsü</span>
                                                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                                    Aktif • D:\Backup
+                                                    {syncStatus?.driveLetter ? `Aktif • ${syncStatus.driveLetter}` : 'Aktif • Yedek Disk'}
                                                 </span>
                                             </div>
                                             <div className="text-2xl font-bold text-white tracking-tight mb-1">
-                                                {stats ? `${stats.freeGB} GB` : '465.6 GB'}
+                                                {stats ? `${stats.freeGB} GB` : '—'}
                                             </div>
                                             <div className="text-xs text-zinc-500 mb-3">Kullanılabilir Boş Alan</div>
 
                                             <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden mb-2">
                                                 <div
                                                     className="h-full bg-emerald-500 rounded-full"
-                                                    style={{ width: `${stats ? stats.usagePercent : '0.4'}%` }}
+                                                    style={{ width: `${stats ? stats.usagePercent : '0'}%` }}
                                                 />
                                             </div>
                                             <div className="flex justify-between text-[11px] text-zinc-400">
-                                                <span>Dolu: {stats ? stats.usedGB : '2.1'} GB</span>
-                                                <span>Toplam: 500 GB</span>
+                                                <span>Dolu: {stats ? `${stats.usedGB} GB` : '—'}</span>
+                                                <span>Toplam: {stats ? `${stats.totalGB} GB` : '—'}</span>
                                             </div>
                                         </div>
 
@@ -871,9 +977,15 @@ function Drive({ onOpenMenu, isMobile }) {
                                                             <span className="font-mono text-zinc-300 text-xs">
                                                                 {item.count}
                                                             </span>
-                                                            <div className="w-5 h-5 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                                                                <Check size={11} strokeWidth={2.5} />
-                                                            </div>
+                                                            {item.synced ? (
+                                                                <div className="w-5 h-5 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0" title="Yedek Güncel">
+                                                                    <Check size={11} strokeWidth={2.5} />
+                                                                </div>
+                                                            ) : (
+                                                                <div className="w-5 h-5 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0" title={`${item.diff} yeni kayıt yedek bekliyor`}>
+                                                                    <Clock size={11} strokeWidth={2.5} />
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 ))}
@@ -881,7 +993,12 @@ function Drive({ onOpenMenu, isMobile }) {
                                         </div>
 
                                         <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-500">
-                                            <span>Son Başarılı Yedek: {syncStatus?.timestamp ? new Date(syncStatus.timestamp).toLocaleString('tr-TR') : 'Bugün 05:26'}</span>
+                                            <span>Son Başarılı Yedek: {syncStatus?.timestamp ? new Date(syncStatus.timestamp).toLocaleString('tr-TR') : 'Henüz yedek bilgisi alınmadı'}</span>
+                                            {syncStatus?.manifestFound && (
+                                                <span className={syncMatrix.isAllSynced ? 'text-emerald-400 font-medium' : 'text-amber-400 font-medium'}>
+                                                    {syncMatrix.isAllSynced ? 'Tam Senkron' : `${syncMatrix.totalDiff} yeni kayıt bekliyor`}
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
                                 </div>

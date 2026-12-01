@@ -1,7 +1,13 @@
-import { db, adminAuth } from '../lib/firebaseAdmin.js';
+import { db } from '../lib/firebaseAdmin.js';
+import { requireApprovedUser, setStrictCors } from '../lib/apiAuth.js';
+import { getCompanyGibCredentials } from '../lib/gibSecrets.js';
 import { EInvoiceApi } from 'e-fatura';
 
 export default async function handler(req, res) {
+    setStrictCors(req, res);
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
     try {
         if (req.method !== 'GET') {
             return res.status(405).json({ error: 'Method not allowed' });
@@ -12,30 +18,14 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'invoiceId parametresi eksik.' });
         }
 
-        const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
-            return res.status(401).json({ error: 'Unauthorized' });
-        }
-        const token = authHeader.split('Bearer ')[1];
-
-        let decodedToken;
-        try {
-            decodedToken = await adminAuth.verifyIdToken(token);
-        } catch (err) {
-            return res.status(401).json({ error: 'Gecersiz veya suresi dolmus ID Token.' });
+        if (!db) {
+            return res.status(500).json({ error: 'Firebase Admin SDK baslatilamadi.' });
         }
 
-        const callerUid = decodedToken.uid;
-        let callerCompanyId = null;
-        try {
-            const callerDoc = await db.collection('approved_users').doc(callerUid).get();
-            if (callerDoc.exists) {
-                callerCompanyId = callerDoc.data().companyId || null;
-            }
-        } catch (err) {
-            return res.status(500).json({ error: 'Kullanici yetkisi kontrol edilirken hata olustu.' });
-        }
+        const caller = await requireApprovedUser(req, res);
+        if (!caller) return;
 
+        const callerCompanyId = caller.companyId;
         if (!callerCompanyId) {
             return res.status(403).json({ error: 'Bagli oldugunuz bir sirket bulunamadi.' });
         }
@@ -57,16 +47,7 @@ export default async function handler(req, res) {
                 return res.status(400).json({ error: 'Bu faturanin GIB uzerinde taslagi/belgesi bulunmuyor.' });
             }
 
-            const companySettingsDocId = callerCompanyId === 'inaner_logistics' ? 'info' : `${callerCompanyId}_info`;
-            const settingsDoc = await db.collection('company_data').doc(companySettingsDocId).get();
-            if (!settingsDoc.exists) {
-                return res.status(404).json({ error: 'Sirket GIB ayarlari bulunamadi.' });
-            }
-
-            const settingsData = settingsDoc.data();
-            const gibUsername = settingsData.gibUsername;
-            const gibPassword = settingsData.gibPassword;
-            const gibTestMode = settingsData.gibTestMode || false;
+            const { gibUsername, gibPassword, gibTestMode = false } = await getCompanyGibCredentials(callerCompanyId, caller.idToken);
 
             if (!gibUsername || !gibPassword) {
                 return res.status(400).json({ error: 'GIB portal bilgileri eksik.' });

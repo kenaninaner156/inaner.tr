@@ -1,5 +1,6 @@
 // Tracksolid Pro EU (Jimi IoT JC182) Kamera ve Akış Servisi
 // Göksel 06 FTN 692 plakalı araca takılı Jimi JC182 araç kamerası donanımına bağlıdır.
+import { authFetch } from '../utils/authFetch';
 
 const TRACKSOLID_EU_OPEN_API = 'https://eu-open.tracksolidpro.com/route/rest';
 
@@ -90,7 +91,7 @@ export async function wakeUpCamera(deviceId) {
   if (!cfg) return { success: false, message: 'Kamera yapılandırması bulunamadı.' };
 
   try {
-    const res = await fetch(`/api/camera-stream?action=wakeup&imei=${encodeURIComponent(cfg.imei)}`);
+    const res = await authFetch(`/api/camera-stream?action=wakeup&imei=${encodeURIComponent(cfg.imei)}`);
     const data = await res.json();
     return {
       success: Boolean(data?.ok || data?.code === 0 || data?.code === 255 || data?.code === 10000),
@@ -115,7 +116,7 @@ export async function enableCameraAudio(deviceId) {
   if (!cfg) return { success: false, message: 'Kamera yapılandırması bulunamadı.' };
 
   try {
-    const res = await fetch(`/api/camera-stream?action=enable_audio&imei=${encodeURIComponent(cfg.imei)}`);
+    const res = await authFetch(`/api/camera-stream?action=enable_audio&imei=${encodeURIComponent(cfg.imei)}`);
     const data = await res.json();
     return {
       success: Boolean(data?.ok || data?.code === 0 || data?.code === 255 || data?.code === 10000),
@@ -138,7 +139,7 @@ export async function calibrateCameraHardware(deviceId = 'Göksel') {
   if (!cfg) return { success: false, message: 'Kamera yapılandırması bulunamadı.' };
 
   try {
-    const res = await fetch(`/api/camera-stream?action=calibrate&imei=${encodeURIComponent(cfg.imei)}`);
+    const res = await authFetch(`/api/camera-stream?action=calibrate&imei=${encodeURIComponent(cfg.imei)}`);
     const data = await res.json();
     return {
       success: Boolean(data?.ok),
@@ -163,7 +164,7 @@ export async function fetchCameraHardwareHealth(deviceId = 'Göksel') {
   if (!cfg) return { success: false, message: 'Kamera yapılandırması bulunamadı.' };
 
   try {
-    const res = await fetch(`/api/camera-stream?action=health_check&imei=${encodeURIComponent(cfg.imei)}`);
+    const res = await authFetch(`/api/camera-stream?action=health_check&imei=${encodeURIComponent(cfg.imei)}`);
     const data = await res.json();
     return {
       success: Boolean(data?.ok),
@@ -190,7 +191,7 @@ export async function triggerCameraSnapshot(deviceId) {
   if (!cfg) return { success: false, message: 'Kamera yapılandırması bulunamadı.' };
 
   try {
-    const res = await fetch(`/api/camera-stream?action=snap&imei=${encodeURIComponent(cfg.imei)}`);
+    const res = await authFetch(`/api/camera-stream?action=snap&imei=${encodeURIComponent(cfg.imei)}`);
     const data = await res.json();
     return {
       success: Boolean(data?.success && data?.photoUrl),
@@ -241,7 +242,7 @@ export async function fetchCameraTelemetry(deviceId, syncGps = false) {
   const cfg = getCameraConfig(deviceId);
   if (!cfg) return null;
   try {
-    const res = await fetch(
+    const res = await authFetch(
       `/api/camera-stream?action=telemetry&imei=${encodeURIComponent(cfg.imei)}${syncGps ? '&sync_gps=1' : ''}`
     );
     if (!res.ok) return null;
@@ -260,7 +261,7 @@ export async function fetchCameraTelemetry(deviceId, syncGps = false) {
 export async function fetchPeriodTelemetry(driverId, period = 'all') {
   if (!driverId) return null;
   try {
-    const res = await fetch(
+    const res = await authFetch(
       `/api/camera-stream?action=period_telemetry&driverId=${encodeURIComponent(driverId)}&period=${encodeURIComponent(period)}`
     );
     if (!res.ok) return null;
@@ -279,7 +280,7 @@ export async function fetchTrackHistory(deviceId, date) {
   const cfg = getCameraConfig(deviceId);
   const imei = cfg?.imei || '869058070168628';
   try {
-    const res = await fetch(
+    const res = await authFetch(
       `/api/camera-stream?action=track_history&driverId=${encodeURIComponent(deviceId)}&imei=${encodeURIComponent(imei)}&date=${encodeURIComponent(date)}`
     );
     if (!res.ok) return null;
@@ -298,7 +299,7 @@ export async function fetchCameraAlarms(deviceId, pageSize = 10) {
   const cfg = getCameraConfig(deviceId);
   if (!cfg) return [];
   try {
-    const res = await fetch(
+    const res = await authFetch(
       `/api/camera-stream?action=alarms&imei=${encodeURIComponent(cfg.imei)}&pageSize=${encodeURIComponent(pageSize)}`
     );
     if (!res.ok) return [];
@@ -367,7 +368,7 @@ export async function fetchLiveStreamUrl(
   const requestPromise = (async () => {
     try {
       const appId = getSessionAppId();
-      const res = await fetch(
+      const res = await authFetch(
         `/api/camera-stream?action=live&imei=${encodeURIComponent(cfg.imei)}&channel=${cfg.channel}&codeType=${codeType}&appId=${appId}${setQualityCmd ? '&setQuality=1' : ''}${lightEnabled ? '' : '&light=0'}`
       );
       if (!res.ok) return null;
@@ -422,7 +423,7 @@ export async function fetchCameraHistorySegments(deviceId, dateStr, quality = 's
   try {
     const codeType = quality === 'hd' ? 1 : 2;
     const appId = getSessionAppId();
-    const res = await fetch(
+    const res = await authFetch(
       `/api/camera-stream?action=history&imei=${encodeURIComponent(cfg.imei)}&date=${encodeURIComponent(dateStr)}&channel=${cfg.channel}&codeType=${codeType}&appId=${appId}${forceRefresh ? '&force=1' : ''}`
     );
     if (!res.ok) return { segments: [], recordedDates: [] };
@@ -588,7 +589,7 @@ export async function resolveHistoryTimestampStream(deviceId, targetEpochMs, pre
       endTime,
       appId,
     });
-    const res = await fetch(`/api/camera-stream?${params.toString()}`);
+    const res = await authFetch(`/api/camera-stream?${params.toString()}`);
     if (!res.ok) {
       return { found: false, reason: 'Video akış sunucusuna ulaşılamadı.' };
     }
@@ -636,7 +637,7 @@ export async function resolveHistorySegmentStream(deviceId, segment) {
       fileNameList: segment.fileName || '',
       appId,
     });
-    const res = await fetch(`/api/camera-stream?${params.toString()}`);
+    const res = await authFetch(`/api/camera-stream?${params.toString()}`);
     if (!res.ok) return null;
     const data = await res.json();
     return data?.url || null;
@@ -658,7 +659,7 @@ export async function setCameraWatchLight(deviceId, mode = 'ON') {
   const normalizedMode = upperMode === 'OFF' || upperMode === '0' ? 'OFF' : 'ON';
 
   try {
-    const res = await fetch(
+    const res = await authFetch(
       `/api/camera-stream?action=status_led&imei=${encodeURIComponent(cfg.imei)}&mode=${encodeURIComponent(normalizedMode)}`,
       normalizedMode === 'OFF' ? { keepalive: true } : undefined
     );
@@ -687,7 +688,7 @@ export async function closeCameraStream(deviceId, mode = 'live', keepLight = fal
   try {
     const appId = getSessionAppId();
     const type = mode === 'history' ? '1' : '0';
-    await fetch(
+    await authFetch(
       `/api/camera-stream?action=close_stream&imei=${encodeURIComponent(cfg.imei)}&channel=${cfg.channel}&type=${type}&appId=${appId}${keepLight ? '&keepLight=1' : ''}`,
       { keepalive: true }
     );

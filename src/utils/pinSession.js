@@ -1,28 +1,31 @@
 import { useState, useEffect } from 'react';
 
 // ── Merkezi PIN Kilit Oturumu Yönetimi ──
-// Borç & Kredi, Personel Yönetimi ve Vergi & SGK Masası ortak 5 dakikalık kilit oturumu paylaşır.
-// Siteden çıkıldığında (sekme/tarayıcı kapatıldığında veya çıkış yapıldığında) otomatik kilitlenir.
+// Borç & Kredi, Personel Yönetimi ve Vergi & SGK Masası ortak 5 dakikalık imzalı kilit oturumu paylaşır.
 
-const PIN_SESSION_KEY = 'tir_pin_unlock_timestamp';
+const PIN_SESSION_KEY = 'tir_pin_unlock_token';
 const PIN_EXPIRY_MS = 5 * 60 * 1000; // 5 Dakika (300.000 ms)
 
-/**
- * PIN oturumunun halen geçerli (5 dakika dolmamış ve oturum açık) olup olmadığını kontrol eder.
- */
+function parseSignedUnlockToken(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const parts = raw.split('.');
+    if (parts.length !== 2) return null;
+    const expMs = parseInt(parts[0], 10);
+    const sig = parts[1];
+    if (!Number.isFinite(expMs) || !/^[a-f0-9]{32}$/i.test(sig)) return null;
+    return { expMs, sig };
+}
+
 export const isPinSessionValid = () => {
     try {
         const stored = sessionStorage.getItem(PIN_SESSION_KEY);
-        if (!stored) return false;
-        const timestamp = parseInt(stored, 10);
-        if (isNaN(timestamp)) return false;
+        const parsed = parseSignedUnlockToken(stored);
+        if (!parsed) return false;
 
-        const elapsed = Date.now() - timestamp;
-        if (elapsed < PIN_EXPIRY_MS) {
+        if (Date.now() < parsed.expMs) {
             return true;
         }
 
-        // 5 dakika dolmuşsa oturumu sonlandır
         sessionStorage.removeItem(PIN_SESSION_KEY);
         return false;
     } catch {
@@ -30,60 +33,52 @@ export const isPinSessionValid = () => {
     }
 };
 
-/**
- * Kalan geçerlilik süresini milisaniye cinsinden döner.
- */
 export const getRemainingPinSessionMs = () => {
     try {
         const stored = sessionStorage.getItem(PIN_SESSION_KEY);
-        if (!stored) return 0;
-        const timestamp = parseInt(stored, 10);
-        if (isNaN(timestamp)) return 0;
+        const parsed = parseSignedUnlockToken(stored);
+        if (!parsed) return 0;
 
-        const remaining = PIN_EXPIRY_MS - (Date.now() - timestamp);
+        const remaining = parsed.expMs - Date.now();
         return remaining > 0 ? remaining : 0;
     } catch {
         return 0;
     }
 };
 
-/**
- * Şifre doğru girildiğinde 5 dakikalık oturumu başlatır ve tüm açık masaları bilgilendirir.
- */
-export const setPinSessionUnlocked = () => {
+export const setPinSessionUnlocked = (signedToken = null) => {
     try {
-        sessionStorage.setItem(PIN_SESSION_KEY, String(Date.now()));
-        window.dispatchEvent(new CustomEvent('tir_pin_session_change', { detail: { unlocked: true } }));
+        if (signedToken && parseSignedUnlockToken(signedToken)) {
+            sessionStorage.setItem(PIN_SESSION_KEY, signedToken);
+            window.dispatchEvent(new CustomEvent('tir_pin_session_change', { detail: { unlocked: true } }));
+            return;
+        }
+        // Zaten sunucudan imzalı geçerli bir token yazılmışsa koru
+        if (isPinSessionValid()) {
+            window.dispatchEvent(new CustomEvent('tir_pin_session_change', { detail: { unlocked: true } }));
+        }
     } catch (e) {
         console.error('PIN oturumu kaydetme hatası:', e);
     }
 };
 
-/**
- * Manuel kilitleme veya oturum kapatmada tüm masaları derhal kilitler.
- */
 export const lockPinSession = () => {
     try {
         sessionStorage.removeItem(PIN_SESSION_KEY);
+        sessionStorage.removeItem('tir_pin_unlock_timestamp');
         window.dispatchEvent(new CustomEvent('tir_pin_session_change', { detail: { unlocked: false } }));
     } catch (e) {
         console.error('PIN oturumu temizleme hatası:', e);
     }
 };
 
-/**
- * React Hook: Bileşenlerin ortak 5 dakikalık kilit oturumunu reaktif olarak dinlemesini sağlar.
- */
 export const usePinSession = () => {
     const [isUnlocked, setIsUnlocked] = useState(() => isPinSessionValid());
 
     useEffect(() => {
-        // Oturum durumunu anlık kontrol et
-        setIsUnlocked(isPinSessionValid());
-
         const handleSessionChange = (e) => {
             if (e?.detail?.unlocked !== undefined) {
-                setIsUnlocked(e.detail.unlocked);
+                setIsUnlocked(Boolean(e.detail.unlocked && isPinSessionValid()));
             } else {
                 setIsUnlocked(isPinSessionValid());
             }
@@ -91,7 +86,6 @@ export const usePinSession = () => {
 
         window.addEventListener('tir_pin_session_change', handleSessionChange);
 
-        // Kalan süre kadar sonra otomatik kilitle
         let timer = null;
         const remaining = getRemainingPinSessionMs();
         if (remaining > 0) {
@@ -106,9 +100,9 @@ export const usePinSession = () => {
         };
     }, [isUnlocked]);
 
-    const unlock = () => {
-        setPinSessionUnlocked();
-        setIsUnlocked(true);
+    const unlock = (signedToken = null) => {
+        setPinSessionUnlocked(signedToken);
+        setIsUnlocked(isPinSessionValid());
     };
 
     const lock = () => {

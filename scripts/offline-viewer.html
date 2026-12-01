@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>İnaner Logistics - Çevrimdışı Veri ve Kurtarma Masası</title>
+    <script src="./offline-data.js"></script>
+    <script src="./latest/offline-data.js"></script>
     <style>
         :root {
             --bg-base: #0a0d14;
@@ -283,7 +285,9 @@
             <button class="tab-btn" onclick="switchTab('fuel')">Mazot Fişleri</button>
             <button class="tab-btn" onclick="switchTab('maintenance')">Bakım & Servis</button>
             <button class="tab-btn" onclick="switchTab('invoices')">Faturalar</button>
-            <button class="tab-btn" onclick="switchTab('payments')">Cari Ödemeler</button>
+            <button class="tab-btn" onclick="switchTab('loans')">Vadeli Krediler</button>
+            <button class="tab-btn" onclick="switchTab('open_debts')">Vadesiz Borçlar</button>
+            <button class="tab-btn" onclick="switchTab('payments')">Vergi & Ödemeler</button>
             <button class="tab-btn" onclick="switchTab('penalties')">Cezalar</button>
             <button class="tab-btn" onclick="switchTab('spare_parts')">Yedek Parça</button>
             <button class="tab-btn" onclick="switchTab('company_data')">Evraklar & Ayarlar</button>
@@ -312,14 +316,42 @@
 
     <script>
         let dbData = {};
+        let backupManifest = null;
         let activeTab = 'trips';
 
-        // Sayfa açıldığında otomatik JSON çekmeyi dene
+        function escapeHtml(val) {
+            if (val === null || val === undefined) return '';
+            return String(val)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Sayfa açıldığında önce offline-data.js bellek değişkenini, yoksa JSON dosyalarını dene
         window.addEventListener('DOMContentLoaded', async () => {
+            if (window.__INANER_OFFLINE_DB__ && typeof window.__INANER_OFFLINE_DB__ === 'object') {
+                dbData = window.__INANER_OFFLINE_DB__;
+                backupManifest = window.__INANER_OFFLINE_MANIFEST__ || null;
+                initDashboard();
+                return;
+            }
+
+            const candidateManifests = ['latest/manifest.json', 'manifest.json'];
+            for (const mUrl of candidateManifests) {
+                try {
+                    const mRes = await fetch(mUrl);
+                    if (mRes.ok) {
+                        backupManifest = await mRes.json();
+                        break;
+                    }
+                } catch {}
+            }
+
             const candidateUrls = [
                 'latest/all_collections.json',
-                'all_collections.json',
-                'database/trips.json'
+                'all_collections.json'
             ];
 
             let loaded = false;
@@ -327,14 +359,11 @@
                 try {
                     const res = await fetch(url);
                     if (res.ok) {
-                        const json = await res.json();
-                        if (url.includes('all_collections.json')) {
-                            dbData = json;
-                            loaded = true;
-                            break;
-                        }
+                        dbData = await res.json();
+                        loaded = true;
+                        break;
                     }
-                } catch (e) {
+                } catch {
                     // CORS hatası verirse dropzone açılacak
                 }
             }
@@ -354,7 +383,10 @@
             const reader = new FileReader();
             reader.onload = (evt) => {
                 try {
-                    dbData = JSON.parse(evt.target.result);
+                    const rawText = String(evt.target.result || '').replace(/^\uFEFF/, '');
+                    const parsed = JSON.parse(rawText);
+                    dbData = parsed?.data && !Array.isArray(parsed.data) ? parsed.data : parsed;
+                    if (parsed?.exportDate) backupManifest = { timestamp: parsed.exportDate };
                     document.getElementById('dropzone').classList.remove('visible');
                     initDashboard();
                 } catch (err) {
@@ -365,31 +397,36 @@
         }
 
         function initDashboard() {
-            // Meta bilgileri doldur
+            const truckMap = {};
+            (dbData.trucks || []).forEach(t => {
+                if (t.id) truckMap[t.id] = t.plate || t.name || t.id;
+            });
+            window.__TRUCK_PLATE_MAP__ = truckMap;
+
             let totalRecords = 0;
             const keys = Object.keys(dbData);
             keys.forEach(k => {
-                if (Array.isArray(dbData[k])) totalRecords += dbData[k].length;
+                if (Array.isArray(dbData[k])) totalRecords += dbData[k].filter(r => !r?.deleted).length;
             });
 
-            document.getElementById('lbl-timestamp').innerText = new Date().toLocaleDateString('tr-TR', {
-                year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
-            });
+            const rawTs = backupManifest?.timestamp;
+            document.getElementById('lbl-timestamp').innerText = rawTs
+                ? new Date(rawTs).toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                : 'Yedek Dosyası Yüklendi';
             document.getElementById('lbl-col-count').innerText = keys.length;
             document.getElementById('lbl-total-records').innerText = totalRecords;
 
-            // KPI'ları doldur
-            const trips = dbData.trips || [];
-            const fuel = dbData.fuel || [];
-            const maintenance = dbData.maintenance || [];
-            const invoices = dbData.invoices || [];
+            const trips = (dbData.trips || []).filter(r => !r?.deleted);
+            const fuel = (dbData.fuel || []).filter(r => !r?.deleted);
+            const maintenance = (dbData.maintenance || []).filter(r => !r?.deleted);
+            const invoices = (dbData.invoices || []).filter(r => !r?.deleted);
 
             document.getElementById('kpi-trips').innerText = trips.length;
             document.getElementById('kpi-fuel').innerText = fuel.length;
-            
+
             let totalLiters = 0;
             fuel.forEach(f => totalLiters += (parseFloat(f.liters) || 0));
-            document.getElementById('kpi-fuel-liters').innerText = totalLiters.toLocaleString('tr-TR') + ' Litre';
+            document.getElementById('kpi-fuel-liters').innerText = Math.round(totalLiters).toLocaleString('tr-TR') + ' Litre';
 
             document.getElementById('kpi-maintenance').innerText = maintenance.length;
             document.getElementById('kpi-invoices').innerText = invoices.length;
@@ -400,14 +437,28 @@
         function switchTab(tabName) {
             activeTab = tabName;
             document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.getAttribute('onclick').includes(tabName));
+                btn.classList.toggle('active', btn.getAttribute('onclick') === `switchTab('${tabName}')`);
             });
             document.getElementById('search-input').value = '';
             renderTable();
         }
 
+        function resolvePlate(rec) {
+            const map = window.__TRUCK_PLATE_MAP__ || {};
+            return escapeHtml(rec.truckPlate || rec.plate || map[rec.truckId] || rec.truckId || '-');
+        }
+
+        function extractPrimaryFileUrl(rec) {
+            if (Array.isArray(rec.files) && rec.files.length > 0) {
+                const f = rec.files[0];
+                if (typeof f === 'string') return f;
+                return f?.url || f?.data || null;
+            }
+            return rec.receiptUrl || rec.documentUrl || rec.imageUrl || rec.invoiceUrl || null;
+        }
+
         function renderTable() {
-            const records = dbData[activeTab] || [];
+            const records = (dbData[activeTab] || []).filter(r => !r?.deleted);
             const head = document.getElementById('table-head');
             const body = document.getElementById('table-body');
             document.getElementById('table-info').innerText = `Kayıt sayısı: ${records.length}`;
@@ -418,61 +469,66 @@
                 return;
             }
 
-            // Tablo sütun şemaları
             if (activeTab === 'trips') {
-                head.innerHTML = `<tr><th>Tarih</th><th>Araç Plaka</th><th>Başlangıç</th><th>Varış</th><th>Mesafe</th><th>Şoför</th></tr>`;
+                head.innerHTML = `<tr><th>Tarih</th><th>Araç Plaka</th><th>Başlangıç</th><th>Varış</th><th>Tonaj / KM</th><th>Tutar</th><th>Şoför</th></tr>`;
                 body.innerHTML = records.map(r => `
                     <tr>
-                        <td class="num">${r.date || r.createdAt?.slice(0,10) || '-'}</td>
-                        <td><span class="tag tag-blue">${r.truckPlate || r.truckId || '-'}</span></td>
-                        <td>${r.from || r.startLocation || '-'}</td>
-                        <td>${r.to || r.endLocation || '-'}</td>
-                        <td class="num">${r.km ? r.km + ' KM' : '-'}</td>
-                        <td>${r.driverName || '-'}</td>
+                        <td class="num">${escapeHtml(r.date || r.createdAt?.slice(0, 10) || '-')}</td>
+                        <td><span class="tag tag-blue">${resolvePlate(r)}</span></td>
+                        <td>${escapeHtml(r.from || r.origin || r.startLocation || '-')}</td>
+                        <td>${escapeHtml(r.to || r.destination || r.endLocation || '-')}</td>
+                        <td class="num">${escapeHtml(r.tonnage ? r.tonnage + ' T' : (r.km ? r.km + ' KM' : '-'))}</td>
+                        <td class="num">${r.totalPrice || r.price ? Number(r.totalPrice || r.price).toLocaleString('tr-TR') + ' ₺' : '-'}</td>
+                        <td>${escapeHtml(r.driver || r.driverName || '-')}</td>
                     </tr>
                 `).join('');
             } else if (activeTab === 'fuel') {
                 head.innerHTML = `<tr><th>Tarih</th><th>Araç</th><th>İstasyon</th><th>Litre</th><th>Birim Fiyat</th><th>Toplam Tutar</th><th>Fiş Belgesi</th></tr>`;
-                body.innerHTML = records.map(r => `
+                body.innerHTML = records.map(r => {
+                    const unit = r.pricePerLiter ?? r.unitPrice;
+                    const total = r.totalCost ?? r.totalAmount ?? ((Number(r.liters) || 0) * (Number(unit) || 0));
+                    return `
                     <tr>
-                        <td class="num">${r.date || '-'}</td>
-                        <td><span class="tag tag-blue">${r.truckPlate || r.truckId || '-'}</span></td>
-                        <td>${r.station || '-'}</td>
-                        <td class="num">${r.liters ? r.liters + ' L' : '-'}</td>
-                        <td class="num">${r.unitPrice ? r.unitPrice + ' ₺' : '-'}</td>
-                        <td class="num"><strong style="color: var(--accent-emerald)">${r.totalAmount ? Number(r.totalAmount).toLocaleString('tr-TR') + ' ₺' : '-'}</strong></td>
-                        <td>${renderMediaLink(r.receiptUrl || r.documentUrl || r.imageUrl, 'Fiş Görseli')}</td>
-                    </tr>
-                `).join('');
+                        <td class="num">${escapeHtml(r.date || '-')}</td>
+                        <td><span class="tag tag-blue">${resolvePlate(r)}</span></td>
+                        <td>${escapeHtml(r.station || '-')}</td>
+                        <td class="num">${r.liters ? escapeHtml(r.liters) + ' L' : '-'}</td>
+                        <td class="num">${unit ? Number(unit).toLocaleString('tr-TR') + ' ₺' : '-'}</td>
+                        <td class="num"><strong style="color: var(--accent-emerald)">${total ? Number(total).toLocaleString('tr-TR') + ' ₺' : '-'}</strong></td>
+                        <td>${renderMediaLink(extractPrimaryFileUrl(r), 'Fiş Görseli')}</td>
+                    </tr>`;
+                }).join('');
             } else if (activeTab === 'invoices') {
-                head.innerHTML = `<tr><th>Tarih</th><th>Fatura No / UUID</th><th>Alıcı Firma</th><th>KDV Hariç</th><th>Toplam Tutar</th><th>GİB Durumu</th></tr>`;
-                body.innerHTML = records.map(r => `
+                head.innerHTML = `<tr><th>Tarih</th><th>Fatura No / ETTN</th><th>Alıcı Firma</th><th>Ara Toplam</th><th>Genel Toplam</th><th>Durum</th></tr>`;
+                body.innerHTML = records.map(r => {
+                    const base = r.subTotal ?? r.baseAmount;
+                    const grand = r.grandTotal ?? r.totalAmount ?? r.amount;
+                    return `
                     <tr>
-                        <td class="num">${r.date || r.createdAt?.slice(0,10) || '-'}</td>
-                        <td class="num" style="font-size:0.75rem">${r.gibUuid || r.invoiceNo || r.id}</td>
-                        <td><strong>${r.recipientTitle || r.companyName || '-'}</strong></td>
-                        <td class="num">${r.baseAmount ? Number(r.baseAmount).toLocaleString('tr-TR') + ' ₺' : '-'}</td>
-                        <td class="num"><strong style="color: var(--accent-emerald)">${r.totalAmount ? Number(r.totalAmount).toLocaleString('tr-TR') + ' ₺' : '-'}</strong></td>
-                        <td><span class="tag tag-green">${r.status || 'Onaylandı'}</span></td>
-                    </tr>
-                `).join('');
+                        <td class="num">${escapeHtml(r.invoiceDate || r.date || r.endDate || r.createdAt?.slice(0, 10) || '-')}</td>
+                        <td class="num" style="font-size:0.75rem">${escapeHtml(r.invoiceNo || r.gibInvoiceNo || r.gibUuid || r.ettn || r.id)}</td>
+                        <td><strong>${escapeHtml(r.buyerName || r.recipientTitle || r.companyName || '-')}</strong></td>
+                        <td class="num">${base ? Number(base).toLocaleString('tr-TR') + ' ₺' : '-'}</td>
+                        <td class="num"><strong style="color: var(--accent-emerald)">${grand ? Number(grand).toLocaleString('tr-TR') + ' ₺' : '-'}</strong></td>
+                        <td><span class="tag tag-green">${escapeHtml(r.gibStatus || r.status || 'Kayıtlı')}</span></td>
+                    </tr>`;
+                }).join('');
             } else if (activeTab === 'maintenance') {
                 head.innerHTML = `<tr><th>Tarih</th><th>Araç</th><th>Bakım Türü</th><th>Tamirci/Servis</th><th>Maliyet</th><th>Belge</th></tr>`;
                 body.innerHTML = records.map(r => `
                     <tr>
-                        <td class="num">${r.date || '-'}</td>
-                        <td><span class="tag tag-blue">${r.truckPlate || r.truckId || '-'}</span></td>
-                        <td>${r.type || r.title || '-'}</td>
-                        <td>${r.mechanic || r.serviceName || '-'}</td>
-                        <td class="num">${r.cost ? Number(r.cost).toLocaleString('tr-TR') + ' ₺' : '-'}</td>
-                        <td>${renderMediaLink(r.documentUrl || r.invoiceUrl, 'Servis Faturası')}</td>
+                        <td class="num">${escapeHtml(r.date || '-')}</td>
+                        <td><span class="tag tag-blue">${resolvePlate(r)}</span></td>
+                        <td>${escapeHtml(r.type || r.category || r.title || '-')}</td>
+                        <td>${escapeHtml(r.mechanic || r.serviceName || '-')}</td>
+                        <td class="num">${r.cost || r.amount ? Number(r.cost || r.amount).toLocaleString('tr-TR') + ' ₺' : '-'}</td>
+                        <td>${renderMediaLink(extractPrimaryFileUrl(r), 'Servis Belgesi')}</td>
                     </tr>
                 `).join('');
             } else {
-                // Genel Dinamik Tablo
                 const sample = records[0] || {};
-                const cols = Object.keys(sample).slice(0, 6);
-                head.innerHTML = `<tr>` + cols.map(c => `<th>${c}</th>`).join('') + `</tr>`;
+                const cols = Object.keys(sample).filter(c => c !== 'files').slice(0, 6);
+                head.innerHTML = `<tr>` + cols.map(c => `<th>${escapeHtml(c)}</th>`).join('') + `</tr>`;
                 body.innerHTML = records.map(r => `
                     <tr>` + cols.map(c => `<td>${formatCellValue(r[c])}</td>`).join('') + `</tr>
                 `).join('');
@@ -480,17 +536,20 @@
         }
 
         function renderMediaLink(url, label) {
-            if (!url) return '<span style="color: var(--text-muted)">-</span>';
-            return `<a class="doc-link" href="${url}" target="_blank">${label}</a>`;
+            if (!url || typeof url !== 'string') return '<span style="color: var(--text-muted)">-</span>';
+            const isSafe = url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/media/') || url.startsWith('media/') || url.startsWith('data:image/') || url.startsWith('data:application/pdf') || url.startsWith('data:text/html');
+            if (!isSafe) return '<span style="color: var(--text-muted)">-</span>';
+            const normalizedHref = url.startsWith('/media/') ? '.' + url : url;
+            return `<a class="doc-link" href="${escapeHtml(normalizedHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
         }
 
         function formatCellValue(val) {
             if (val === null || val === undefined) return '-';
-            if (typeof val === 'object') return JSON.stringify(val).slice(0, 40) + '...';
-            if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://'))) {
+            if (typeof val === 'object') return escapeHtml(JSON.stringify(val).slice(0, 48) + '...');
+            if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/media/'))) {
                 return renderMediaLink(val, 'Belgeyi Aç');
             }
-            return String(val);
+            return escapeHtml(val);
         }
 
         function filterTable() {

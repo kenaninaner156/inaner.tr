@@ -47,7 +47,7 @@ const server = http.createServer((req, res) => {
     }
 
     // Path traversal korumasi (Backup dizini disina cikilamaz)
-    if (!filePath.startsWith(backupDir)) {
+    if (filePath !== backupDir && !filePath.startsWith(backupDir + path.sep)) {
         res.writeHead(403);
         res.end('Erisim engellendi.');
         return;

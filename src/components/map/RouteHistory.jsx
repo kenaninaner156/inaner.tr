@@ -15,6 +15,7 @@ import {
 import CameraModal from './CameraModal';
 import { DataContext } from '../../context/DataContext';
 import { db } from '../../services/firebaseConfig';
+import { authFetch } from '../../utils/authFetch';
 import { collection, query, where, orderBy, getDocs, doc, getDoc, setDoc } from 'firebase/firestore';
 function getSpeedColor(speedKnots) {
   const kmh = (speedKnots || 0) * 1.852;
@@ -1275,7 +1276,7 @@ export default function RouteHistory({
         const isCameraDevice = selectedDriver === 'Göksel' || selectedDriver === 'Goksel' || selectedDriver === '869058070168628';
         if (points.length === 0 && isCameraDevice && historyDate >= '2026-11-04') {
           try {
-            const camRes = await fetch(`/api/camera-stream?action=track_history&date=${historyDate}&driverId=${encodeURIComponent(selectedDriver)}&_t=${Date.now()}`);
+            const camRes = await authFetch(`/api/camera-stream?action=track_history&date=${historyDate}&driverId=${encodeURIComponent(selectedDriver)}&_t=${Date.now()}`);
             if (camRes.ok) {
               const camData = await camRes.json();
               if (camData.success && Array.isArray(camData.points) && camData.points.length > 0) {
@@ -1290,7 +1291,7 @@ export default function RouteHistory({
         // 2.3 Cloudflare D1 SQL üzerinden günün tüm noktalarını çek (Sıfır Firestore kotası)
         if (points.length === 0) {
           try {
-            const d1Res = await fetch(`https://inaner.tr/api/save-location?action=get_history&date=${historyDate}&driverId=${encodeURIComponent(selectedDriver)}&_t=${Date.now()}`);
+            const d1Res = await authFetch(`https://inaner.tr/api/save-location?action=get_history&date=${historyDate}&driverId=${encodeURIComponent(selectedDriver)}&_t=${Date.now()}`);
             if (d1Res.ok) {
               const d1Data = await d1Res.json();
               if (d1Data.success && Array.isArray(d1Data.points) && d1Data.points.length > 0) {

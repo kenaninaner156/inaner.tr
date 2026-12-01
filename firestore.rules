@@ -87,6 +87,11 @@ service cloud.firestore {
                     && (resource == null || request.resource.data.companyId == resource.data.companyId);
     }
 
+    // 3.5 İzole Şirket Sırları Kasası (GİB şifreleri vb. — şoförlere ve diğer şirketlere kapalıdır)
+    match /company_secrets/{secretCompanyId} {
+      allow read, write: if isAdmin() && (isSuperAdmin() || getCompanyId() == secretCompanyId);
+    }
+
     // 4. Şirket Verileri (Tüm Şirket Alt Koleksiyonları: trips, fuel, maintenance, payments, penalties, vb.)
     // Bu koleksiyonlar sadece ait oldukları şirket çalışanları tarafından erişilebilir.
     
@@ -105,11 +110,11 @@ service cloud.firestore {
       
       allow read: if isApproved() && isCompanyDataCollection() && (
         isSuperAdmin() ||
-        collectionName == 'company_notifications' ||
+        (collectionName == 'company_notifications' && resource != null && (resource.data.companyId == getCompanyId() || resource.data.companyId == 'all')) ||
         (resource != null && resource.data.companyId == getCompanyId()) ||
-        // company_data dökümanları şirket ID'si ile başlayan/biten veya info adında olabiliyor
+        // company_data dökümanları şirket ID'si ile eşleşmeli; 'info' yalnızca inaner_logistics'e aittir
         (collectionName == 'company_data' && (
-          document == 'info' || 
+          (document == 'info' && getCompanyId() == 'inaner_logistics') || 
           document.matches('^' + getCompanyId() + '.*') || 
           document.matches('.*' + getCompanyId() + '$')
         ))
@@ -123,6 +128,7 @@ service cloud.firestore {
         (resource != null && resource.data.companyId == getCompanyId()) ||
         // company_data dökümanları için yetkilendirme
         (collectionName == 'company_data' && (
+          (document == 'info' && getCompanyId() == 'inaner_logistics') ||
           document.matches('^' + getCompanyId() + '.*') || 
           document.matches('.*' + getCompanyId() + '$')
         ))
@@ -131,17 +137,33 @@ service cloud.firestore {
 
     // 5. Canlı Konum Takibi & Rotalar (live_positions, daily_routes, truck_routes)
     match /live_positions/{deviceId} {
-      allow read: if isApproved();
-      allow write: if isApproved() && isSuperAdmin();
+      allow read: if isApproved() && (
+        isSuperAdmin() ||
+        getCompanyId() == 'inaner_logistics' ||
+        (resource != null && resource.data.companyId == getCompanyId())
+      );
+      allow write: if isApproved() && (
+        isSuperAdmin() ||
+        (isAdmin() && getCompanyId() == 'inaner_logistics') ||
+        (isAdmin() && resource != null && resource.data.companyId == getCompanyId())
+      );
     }
 
     match /daily_routes/{docId} {
-      allow read: if isApproved();
+      allow read: if isApproved() && (
+        isSuperAdmin() ||
+        getCompanyId() == 'inaner_logistics' ||
+        (resource != null && resource.data.companyId == getCompanyId())
+      );
       allow write: if isApproved() && isSuperAdmin();
     }
 
     match /truck_routes/{routeId} {
-      allow read: if isApproved();
+      allow read: if isApproved() && (
+        isSuperAdmin() ||
+        getCompanyId() == 'inaner_logistics' ||
+        (resource != null && resource.data.companyId == getCompanyId())
+      );
       allow write: if isApproved() && isSuperAdmin();
     }
     
@@ -151,9 +173,19 @@ service cloud.firestore {
       allow read: if isApproved() && isAdmin() && (
         isSuperAdmin() || resource.data.companyId == getCompanyId()
       );
-      // Log yazma yetkisi tüm onaylı kullanıcılara veya misafirlere (ziyaretçi girişi logları için) açıktır
-      allow create: if true;
-      // Loglar güncellenemez veya silinemez (Log bütünlüğü koruması)
+      // Log yazma: Onaylı kullanıcılar kendi şirketine yazabilir; giriş öncesi ekran yalnızca kısıtlı güvenlik olaylarını yazabilir
+      allow create: if (
+        isApproved() &&
+        request.resource != null &&
+        (isSuperAdmin() || request.resource.data.companyId == getCompanyId())
+      ) || (
+        request.resource != null &&
+        request.resource.data.action in ['ZIYARETCI_GIRIS', 'HATALI_GIRIS', 'KAYIT_TALEBI', 'YENI_KAYIT', 'SUPHELI_GIRIS'] &&
+        request.resource.data.detail is string &&
+        request.resource.data.detail.size() <= 500 &&
+        request.resource.data.keys().hasOnly(['timestamp', 'action', 'detail', 'user', 'meta', 'companyId'])
+      );
+      // Loglar güncellenemez veya silinemez (Sunucu Admin SDK üzerinden yetkili temizleme yapılır)
       allow update, delete: if false;
     }
     

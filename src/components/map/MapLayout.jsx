@@ -12,6 +12,7 @@ import { useCompany } from '../../context/CompanyContext';
 import { DataContext } from '../../context/DataContext';
 import { groupIntoSessions, getPointTime, haversineKm } from '../../utils/mapUtils';
 import { fetchCameraTelemetry } from '../../services/cameraService';
+import { authFetch } from '../../utils/authFetch';
 
 import LiveTracking from './LiveTracking';
 import RouteHistory from './RouteHistory';
@@ -137,7 +138,7 @@ const seedCameraTrailFromTrackHistory = async () => {
   isCameraTrailSeeded = true;
   try {
     const todayStr = getTurkeyTodayStr();
-    const res = await fetch(`/api/camera-stream?action=track_history&driverId=Göksel&date=${todayStr}&_t=${Date.now()}`);
+    const res = await authFetch(`/api/camera-stream?action=track_history&driverId=Göksel&date=${todayStr}&_t=${Date.now()}`);
     if (!res.ok) return;
     const data = await res.json();
     if (data?.success && Array.isArray(data.points) && data.points.length > 0) {
@@ -226,7 +227,7 @@ const pollEdgeLive = async (companyId) => {
       refreshCameraHardwareGps();
     }
 
-    const res = await fetch(`https://inaner.tr/api/save-location?action=get_live&token=inaner123&_t=${nowMs}`, {
+    const res = await authFetch(`https://inaner.tr/api/save-location?action=get_live&_t=${nowMs}`, {
       cache: 'no-store'
     });
     const data = res.ok ? await res.json() : { success: true, vehicles: [] };
@@ -535,13 +536,16 @@ export default function MapLayout({ onReady, onOpenMenu, isMobile }) {
     };
     syncCursorDpi();
     window.addEventListener('resize', syncCursorDpi);
-    return () => window.removeEventListener('resize', syncCursorDpi);
+    return () => {
+      window.removeEventListener('resize', syncCursorDpi);
+      document.documentElement.style.removeProperty('--map-pointer-cursor');
+    };
   }, []);
 
   // Geofence listesini Cloudflare D1 veritabanına otomatik senkronize et
   useEffect(() => {
     if (Array.isArray(geofences) && geofences.length > 0) {
-      fetch('https://inaner.tr/api/save-location?action=sync_geofences', {
+      authFetch('https://inaner.tr/api/save-location?action=sync_geofences', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ geofences })
@@ -680,10 +684,12 @@ export default function MapLayout({ onReady, onOpenMenu, isMobile }) {
     });
 
     const result = {};
+    const splitTimestamps = Array.isArray(manualSplits) ? manualSplits : [];
     Object.keys(byDriver).forEach(dId => {
       const driverPoints = byDriver[dId];
       driverPoints.sort((a, b) => getPointTime(a) - getPointTime(b));
-      result[dId] = groupIntoSessions(driverPoints, 30, geofences, manualSplits[dId]);
+      const deviceSplits = Array.isArray(manualSplits) ? splitTimestamps : (manualSplits?.[dId] || []);
+      result[dId] = groupIntoSessions(driverPoints, 30, geofences, deviceSplits);
     });
 
     return result;

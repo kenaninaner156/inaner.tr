@@ -62,7 +62,7 @@ const load = (key, def) => { try { return JSON.parse(localStorage.getItem(key)) 
 const Detaylar = ({ onOpenMenu, isMobile }) => {
     const {
         docs, updateDocs, deleteDocField,
-        penalties, addPenalty, deletePenalty, togglePenaltyPaid,
+        penalties, addPenalty, updatePenalty, deletePenalty, togglePenaltyPaid,
         allDrivers, companyNotifications, acknowledgeNotification, markNotificationAsRead,
         deleteCompanyNotification, clearAllCompanyNotifications
     } = React.useContext(DataContext);
@@ -179,14 +179,13 @@ const Detaylar = ({ onOpenMenu, isMobile }) => {
         setEditingDoc(key);
     };
 
-    const handleAddPenalty = (e) => {
+    const handleAddPenalty = async (e) => {
         e.preventDefault();
         if (editingPenaltyId) {
-            deletePenalty(editingPenaltyId);
-            addPenalty({ ...penaltyForm, id: Date.now(), amount: parseFloat(penaltyForm.amount) || 0 });
+            await updatePenalty(editingPenaltyId, { ...penaltyForm, amount: parseFloat(penaltyForm.amount) || 0 });
             setEditingPenaltyId(null);
         } else {
-            addPenalty({ ...penaltyForm, id: Date.now(), amount: parseFloat(penaltyForm.amount) || 0 });
+            await addPenalty({ ...penaltyForm, id: Date.now(), amount: parseFloat(penaltyForm.amount) || 0 });
         }
         setShowPenaltyForm(false);
         setPenaltyForm({ date: new Date().toISOString().split('T')[0], driver: '', type: 'Hız İhlali', amount: '', plate: '', description: '', paid: false, files: [] });

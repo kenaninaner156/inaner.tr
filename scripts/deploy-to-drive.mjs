@@ -67,7 +67,11 @@ function deploy() {
         }
     };
 
-    // 1. dist klasörünü .webapp içine kopyala
+    // 1. Eski hash'li JS/CSS yığınlarını temizle ve dist klasörünü .webapp içine kopyala
+    const webAppAssetsDir = path.join(webAppDir, 'assets');
+    if (fs.existsSync(webAppAssetsDir)) {
+        try { fs.rmSync(webAppAssetsDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
     copyDirRecursive(distDir, webAppDir);
 
     // 2. index.html içine offline-data.js referansı ekle (eğer yoksa)

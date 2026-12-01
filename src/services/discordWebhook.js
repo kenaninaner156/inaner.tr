@@ -1,3 +1,5 @@
+import { authFetch } from '../utils/authFetch';
+
 const COLORS = {
   danger: 0xFF3B3B,   // Kırmızı — kritik
   warning: 0xFFB800,  // Sarı — uyarı
@@ -26,7 +28,7 @@ export const sendDiscordAlert = async ({ type = 'info', title, description, fiel
       }]
     };
 
-    const response = await fetch('/api/send-discord-alert', {
+    const response = await authFetch('/api/send-discord-alert', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)

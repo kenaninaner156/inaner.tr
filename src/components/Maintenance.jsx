@@ -1,4 +1,4 @@
-﻿import React, { useState, useContext, useEffect, useRef } from 'react';
+﻿import React, { useState, useContext, useEffect, useRef, Suspense, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import { Wrench, Plus, Calendar, X, MapPin, Truck, Trash2, Pencil, Check, User, Users, FileText, StickyNote, AlertCircle, ChevronDown, Download, Eye, Paperclip, FolderOpen, FolderPlus, Map, Phone, Package, ShoppingCart, Link, GripVertical, ExternalLink, Settings as SettingsIcon, AlertTriangle, CheckCircle, Disc, Menu } from 'lucide-react';
 import { motion, Reorder, AnimatePresence } from 'framer-motion';
@@ -9,7 +9,7 @@ import { doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import FileUpload from './FileUpload';
 import CustomDatePicker from './CustomDatePicker';
 import { sendDiscordAlert } from '../services/discordWebhook';
-import Tire3DViewer from './Tire3DViewer';
+const Tire3DViewer = lazy(() => import('./Tire3DViewer'));
 
 const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
     const {
@@ -110,7 +110,12 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
     const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
     const [folderForm, setFolderForm] = useState({ name: '', description: '', files: [] });
     const [editingFolderId, setEditingFolderId] = useState(null);
-    const [openedFolder, setOpenedFolder] = useState(null);
+    const [openedFolderId, setOpenedFolderId] = useState(null);
+    const openedFolder = React.useMemo(
+        () => (openedFolderId ? (maintenanceFolders || []).find(f => f.id === openedFolderId) || null : null),
+        [openedFolderId, maintenanceFolders]
+    );
+    const setOpenedFolder = (folderObj) => setOpenedFolderId(folderObj ? folderObj.id : null);
 
     const handleSaveFolder = (e) => {
         e.preventDefault();
@@ -127,6 +132,7 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
     const handleDeleteFolder = (id, e) => {
         e.stopPropagation();
         const f = maintenanceFolders.find(f => f.id === id);
+        if (!window.confirm(`"${f?.name || 'Bu albüm'}" klasörünü ve içindeki belgeleri silmek istediğinize emin misiniz?`)) return;
         deleteMaintenanceFolder(id, f ? f.name : '');
         if (openedFolder?.id === id) setOpenedFolder(null);
     };
@@ -167,6 +173,7 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
     };
 
     const handleDeleteMaintenance = (id) => {
+        if (!window.confirm('Bu bakım kaydını silmek istediğinize emin misiniz?')) return;
         deleteMaintenance(id);
         sendDiscordAlert({
             type: 'warning',
@@ -196,6 +203,7 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
     };
 
     const handleDeleteMechanic = (id) => {
+        if (!window.confirm('Bu servis/tamirci kaydını silmek istediğinize emin misiniz?')) return;
         deleteMechanic(id);
         sendDiscordAlert({
             type: 'warning',
@@ -492,25 +500,34 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
                 )}
             </div>
 
-            {/* ─── ZARİF OBSİDYEN TAB BAR (Sıfır Titreme & Süper Akıcı) ─── */}
+            {/* ─── ZARİF OBSİDYEN TAB BAR (Tam Genişlik & Renk Değiştiren Kayar Pill) ─── */}
             <div className="w-full z-20 overflow-x-auto no-scrollbar scroll-smooth py-1">
-                <div className="inline-flex bg-[#0c1017]/90 backdrop-blur-xl p-1 rounded-2xl shadow-sm border border-white/[0.08] min-w-full sm:min-w-0 items-center gap-1">
+                <div className="flex w-full min-w-max md:min-w-0 bg-[#0c1017]/90 backdrop-blur-xl p-1.5 rounded-2xl shadow-xl border border-white/[0.08] items-center gap-1.5">
                     {tabs.map(tab => {
                         const isActive = activeTab === tab.id;
                         return (
                             <button 
                                 key={tab.id} 
                                 onClick={() => setActiveTab(tab.id)}
-                                className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 justify-center whitespace-nowrap outline-none cursor-pointer shrink-0 ${
+                                className={`relative flex md:flex-1 items-center gap-1.5 sm:gap-2 px-3.5 py-2 md:px-2.5 lg:px-3 xl:px-4 sm:py-2.5 rounded-xl text-xs xl:text-sm font-semibold transition-colors duration-200 justify-center whitespace-nowrap outline-none cursor-pointer group shrink-0 md:shrink ${
                                     isActive 
-                                        ? 'bg-slate-800 text-white border border-slate-700 shadow-sm' 
-                                        : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
+                                        ? 'text-white' 
+                                        : 'text-slate-400 hover:text-white hover:bg-white/5'
                                 }`}
                             >
-                                <span className={isActive ? 'text-white' : 'text-slate-400'}>
+                                {isActive && (
+                                    <motion.div
+                                        layoutId="maintenance-active-tab-glow"
+                                        className={`absolute inset-0 bg-gradient-to-r rounded-xl border ${tab.theme}`}
+                                        style={{ zIndex: 0 }}
+                                        initial={false}
+                                        transition={{ type: 'spring', stiffness: 450, damping: 35, mass: 0.8 }}
+                                    />
+                                )}
+                                <span className={`relative z-10 flex items-center transition-colors duration-200 ${isActive ? 'text-white' : `text-slate-400 ${tab.hoverText}`}`}>
                                     {tab.icon}
                                 </span>
-                                <span>{tab.label}</span>
+                                <span className="relative z-10">{tab.label}</span>
                             </button>
                         );
                     })}
@@ -531,13 +548,16 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
                                         { key: 'plate', label: 'Çekici Plakası', src: 'truck' },
                                         { key: 'trailerPlate', label: 'Dorse Plakası', src: 'truck' },
                                         { key: 'brand', label: 'Model & Marka', src: 'truck' },
+                                        { key: 'tankCapacity', label: 'Depo Kapasitesi (Lt)', src: 'truck', type: 'number', suffix: ' Lt', fallback: (activeTruckData?.plate || '').toUpperCase().includes('CVA') ? '570 Lt' : (activeTruckData?.plate || '').toUpperCase().includes('FTN') ? '710 Lt' : '600 Lt' },
                                         { key: 'inspection', label: 'Çekici Muayene Tarihi', src: 'docs' },
                                         { key: 'trailerInspection', label: 'Dorse Muayene Tarihi', src: 'docs' },
                                         { key: 'odp', label: 'Sigorta Bitiş Tarihi', src: 'docs' },
                                     ].map(field => {
                                         const isDoc = field.src === 'docs';
                                         const rawValue = isDoc ? (docs?.[field.key]?.date || '') : (activeTruckData?.[field.key] || '');
-                                        const displayValue = (isDoc && rawValue) ? rawValue.split('-').reverse().join('.') : rawValue;
+                                        const displayValue = (isDoc && rawValue)
+                                            ? rawValue.split('-').reverse().join('.')
+                                            : (rawValue ? `${rawValue}${field.suffix || ''}` : (field.fallback || ''));
 
                                         return (
                                             <div key={field.key} className="flex items-center justify-between gap-3 bg-white/[0.02] border border-white/[0.06] hover:border-blue-500/30 rounded-xl p-3.5 transition-all duration-200">
@@ -928,7 +948,11 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
                                                             title="Düzenle">
                                                             <Pencil size={16} />
                                                         </button>
-                                                        <button onClick={() => deleteShoppingItem(item.id, item.name)}
+                                                        <button onClick={() => {
+                                                            if (window.confirm(`"${item.name}" ihtiyacını listeden silmek istiyor musunuz?`)) {
+                                                                deleteShoppingItem(item.id, item.name);
+                                                            }
+                                                        }}
                                                             className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
                                                             title="Sil">
                                                             <Trash2 size={16} />
@@ -965,7 +989,11 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
                                             }} className="p-1.5 text-slate-400 hover:text-violet-400 hover:bg-violet-500/10 rounded-lg transition-colors cursor-pointer">
                                                 <Pencil size={15} />
                                             </button>
-                                            <button onClick={() => deleteSparePart(item.id, item.name)} className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer">
+                                            <button onClick={() => {
+                                                if (window.confirm(`"${item.name}" stok kaydını silmek istiyor musunuz?`)) {
+                                                    deleteSparePart(item.id, item.name);
+                                                }
+                                            }} className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer">
                                                 <Trash2 size={15} />
                                             </button>
                                         </div>
@@ -1695,7 +1723,13 @@ const Maintenance = ({ onOpenMenu, isMobile } = {}) => {
                             transition={{ duration: 0.2 }} 
                             className="fixed inset-0 bg-[#070709] z-[9999]"
                         >
-                            <Tire3DViewer currentKm={currentKm} onClose={() => setIsTireModalOpen(false)} />
+                            <Suspense fallback={
+                                <div className="w-full h-full flex items-center justify-center bg-[#070709]">
+                                    <div className="w-7 h-7 border-2 border-amber-500/30 border-t-amber-400 rounded-full animate-spin" />
+                                </div>
+                            }>
+                                <Tire3DViewer currentKm={currentKm} onClose={() => setIsTireModalOpen(false)} />
+                            </Suspense>
                         </motion.div>
                     )}
                 </AnimatePresence>,
