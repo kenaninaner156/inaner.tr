@@ -1,4 +1,3 @@
-import { EInvoiceApi } from 'e-fatura';
 import { requireApprovedUser, setStrictCors } from '../lib/apiAuth.js';
 import { getCompanyGibCredentials } from '../lib/gibSecrets.js';
 
@@ -12,7 +11,6 @@ export default async function handler(req, res) {
     if (!caller) return;
 
     const startTime = Date.now();
-    let api = null;
     try {
         const isCallerAdmin = ['super_admin', 'company_admin', 'admin'].includes(caller.role);
         let username = isCallerAdmin ? (req.body?.gibUsername || req.query?.gibUsername) : undefined;
@@ -39,17 +37,30 @@ export default async function handler(req, res) {
             });
         }
 
-        api = new EInvoiceApi();
-        api.setCredentials({ username, password });
-        api.setTestMode(Boolean(testMode));
+        // GİB oturumu açmadan portal erişilebilirliğini ve gecikmesini ölç (aktif oturum çakışmasını önler)
+        const baseUrl = testMode
+            ? 'https://earsivportaltest.efatura.gov.tr'
+            : 'https://earsivportal.efatura.gov.tr';
+        const probeUrl = `${baseUrl}/intragiris.html`;
 
-        await api.initAccessToken();
-        const latencyMs = Date.now() - startTime;
-
-        let healthStatus = 'optimal';
-        if (latencyMs > 3500) {
-            healthStatus = 'slow';
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6500);
+        let probeRes;
+        try {
+            probeRes = await fetch(probeUrl, { method: 'HEAD', signal: controller.signal });
+            if (probeRes.status === 405) {
+                probeRes = await fetch(probeUrl, { method: 'GET', signal: controller.signal });
+            }
+        } finally {
+            clearTimeout(timeoutId);
         }
+
+        if (!probeRes.ok) {
+            throw new Error(`GİB portal HTTP ${probeRes.status}`);
+        }
+
+        const latencyMs = Date.now() - startTime;
+        const healthStatus = latencyMs > 3500 ? 'slow' : 'optimal';
 
         return res.json({
             success: true,
@@ -69,9 +80,5 @@ export default async function handler(req, res) {
             latencyMs,
             lastChecked: new Date().toISOString()
         });
-    } finally {
-        if (api) {
-            try { await api.logout(); } catch { /* ignore */ }
-        }
     }
 }

@@ -32,12 +32,14 @@ export default async function handler(req, res) {
 
         await api.initAccessToken();
         const userInfo = await api.getUserInformation();
+        try { await api.logout(); } catch { /* ignore */ }
+        api = null;
         return res.json({ success: true, userInfo });
     } catch (err) {
-        return res.status(500).json({ success: false, error: err.message });
-    } finally {
         if (api) {
             try { await api.logout(); } catch { /* ignore */ }
+            api = null;
         }
+        return res.status(500).json({ success: false, error: err.message });
     }
 }

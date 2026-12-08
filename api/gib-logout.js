@@ -34,8 +34,9 @@ export default async function handler(req, res) {
         try {
             await api.initAccessToken();
         } catch (loginErr) {
-            // Oturum askıda olsa bile mevcut nesne üzerinden doğrudan logout denemesi yap
-            try { await api.logout(); } catch { /* ignore */ }
+            if (api.getToken()) {
+                try { await api.logout(); } catch { /* ignore */ }
+            }
             throw loginErr;
         }
 
@@ -50,29 +51,36 @@ export default async function handler(req, res) {
     } catch (err) {
         console.error('GİB Oturum kapatma hatası:', err);
 
-        if (api) {
+        if (api && api.getToken()) {
             try { await api.logout(); } catch { /* ignore */ }
         }
 
         let errorMessage = err.message || 'GİB oturumu sonlandırılırken hata oluştu.';
-        if (err.response && err.response.data) {
-            const data = err.response.data;
-            const messages = data.messages || [];
+        const gibData = err.data || (err.response && err.response.data);
+        if (gibData) {
+            const messages = gibData.messages || [];
+            const rawJoined = messages
+                .map((m) => (typeof m === 'string' ? m : (m && (m.msg || m.text || m.mesaj)) || ''))
+                .filter(Boolean)
+                .join(' ');
 
             const hasMultipleLoginMsg = messages.some((msg) => {
-                const textStr = typeof msg === 'string' ? msg : (msg && (msg.msg || msg.text)) || '';
+                const textStr = (typeof msg === 'string' ? msg : (msg && (msg.msg || msg.text || msg.mesaj)) || '').toLowerCase();
                 return (
-                    textStr.toLowerCase().includes('birden fazla') ||
-                    textStr.toLowerCase().includes('ayni anda') ||
-                    textStr.toLowerCase().includes('aynı anda') ||
-                    textStr.toLowerCase().includes('oturum')
+                    textStr.includes('birden fazla') ||
+                    textStr.includes('ayni anda') ||
+                    textStr.includes('aynı anda') ||
+                    textStr.includes('aktif oturum') ||
+                    textStr.includes('oturumu kapat') ||
+                    textStr.includes('farklı bir') ||
+                    textStr.includes('farkli bir')
                 );
             });
 
             if (hasMultipleLoginMsg) {
                 errorMessage = 'GİB e-Arşiv sisteminde başka bir cihazda/tarayıcıda açık oturum algılandı. Diğer oturumu kapatıp 1-2 dakika bekledikten sonra tekrar deneyin.';
-            } else if (messages.length > 0) {
-                errorMessage = messages.map((m) => (typeof m === 'string' ? m : (m.msg || m.text))).join(' ');
+            } else if (rawJoined) {
+                errorMessage = rawJoined;
             }
         }
 

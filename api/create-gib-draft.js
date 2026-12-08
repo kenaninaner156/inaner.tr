@@ -358,8 +358,8 @@ export default async function handler(req, res) {
     } catch (err) {
         console.error("GIB Entegrasyon hatasi:", err);
         
-        // Hata durumunda da oturumu kapatmaya calis
-        if (api) {
+        // Hata durumunda da oturum açılmışsa kapatmaya çalış
+        if (api && api.getToken()) {
             try {
                 await api.logout();
                 console.log("GIB oturumu hata sonrasi kapatildi.");
@@ -369,27 +369,36 @@ export default async function handler(req, res) {
         }
         
         let errorMessage = err.message || 'GIB e-Arsiv islemi sirasinda sunucu hatasi olustu.';
+        let rawDetails = null;
         
-        if (err.response && err.response.data) {
-            const data = err.response.data;
-            const messages = data.messages || [];
+        const gibData = err.data || (err.response && err.response.data);
+        if (gibData) {
+            const messages = gibData.messages || [];
+            const rawJoined = messages
+                .map(m => (typeof m === 'string' ? m : (m && (m.msg || m.text || m.mesaj)) || ''))
+                .filter(Boolean)
+                .join(' ');
             
-            // Check for multiple login warning
+            // Yalnızca gerçek eşzamanlı oturum uyarılarını eşle; diğer oturum/yetki mesajlarını gizleme
             const hasMultipleLoginMsg = messages.some(msg => {
-                const textStr = typeof msg === 'string' ? msg : (msg && (msg.msg || msg.text)) || '';
-                return textStr.toLowerCase().includes('birden fazla') || 
-                       textStr.toLowerCase().includes('ayni anda') || 
-                       textStr.toLowerCase().includes('aynı anda') || 
-                       textStr.toLowerCase().includes('oturum');
+                const textStr = (typeof msg === 'string' ? msg : (msg && (msg.msg || msg.text || msg.mesaj)) || '').toLowerCase();
+                return textStr.includes('birden fazla') || 
+                       textStr.includes('ayni anda') || 
+                       textStr.includes('aynı anda') || 
+                       textStr.includes('aktif oturum') ||
+                       textStr.includes('oturumu kapat') ||
+                       textStr.includes('farklı bir') ||
+                       textStr.includes('farkli bir');
             });
             
             if (hasMultipleLoginMsg) {
                 errorMessage = "GİB e-Arşiv sisteminde aktif bir oturumunuz açık bulunuyor (örneğin tarayıcınızda veya başka bir cihazda). Lütfen diğer oturumu kapatıp 1-2 dakika bekledikten sonra tekrar deneyin.";
-            } else if (messages.length > 0) {
-                errorMessage = messages.map(m => typeof m === 'string' ? m : (m.msg || m.text)).join(' ');
+                if (rawJoined) rawDetails = rawJoined;
+            } else if (rawJoined) {
+                errorMessage = rawJoined;
             }
         }
         
-        return res.status(500).json({ error: errorMessage });
+        return res.status(500).json({ error: errorMessage, ...(rawDetails ? { details: rawDetails } : {}) });
     }
 }
