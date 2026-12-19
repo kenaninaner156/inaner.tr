@@ -1,0 +1,1388 @@
+{
+  "models": [
+    {
+      "id": "Aatrox",
+      "name": "Aatrox",
+      "championId": "Aatrox",
+      "url": "./models/Aatrox.glb",
+      "color": "#64748b",
+      "headTopY": 0.9
+    },
+    {
+      "id": "Ahri",
+      "name": "Ahri",
+      "championId": "Ahri",
+      "url": "./models/Ahri.glb",
+      "color": "#e11d48",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Akali",
+      "name": "Akali",
+      "championId": "Akali",
+      "url": "./models/Akali.glb",
+      "color": "#16a34a",
+      "headTopY": 0.84
+    },
+    {
+      "id": "Akshan",
+      "name": "Akshan",
+      "championId": "Akshan",
+      "url": "./models/Akshan.glb",
+      "color": "#64748b",
+      "headTopY": 0.92
+    },
+    {
+      "id": "Alistar",
+      "name": "Alistar",
+      "championId": "Alistar",
+      "url": "./models/Alistar.glb",
+      "color": "#64748b",
+      "headTopY": 1.14
+    },
+    {
+      "id": "Ambessa",
+      "name": "Ambessa",
+      "championId": "Ambessa",
+      "url": "./models/Ambessa.glb",
+      "color": "#64748b",
+      "headTopY": 0.95
+    },
+    {
+      "id": "Amumu",
+      "name": "Amumu",
+      "championId": "Amumu",
+      "url": "./models/Amumu.glb",
+      "color": "#0d9488",
+      "headTopY": 0.5
+    },
+    {
+      "id": "Anivia",
+      "name": "Anivia",
+      "championId": "Anivia",
+      "url": "./models/Anivia.glb",
+      "color": "#64748b",
+      "headTopY": 0.9
+    },
+    {
+      "id": "Annie",
+      "name": "Annie",
+      "championId": "Annie",
+      "url": "./models/Annie.glb",
+      "color": "#64748b",
+      "headTopY": 0.66
+    },
+    {
+      "id": "Aphelios",
+      "name": "Aphelios",
+      "championId": "Aphelios",
+      "url": "./models/Aphelios.glb",
+      "color": "#64748b",
+      "headTopY": 0.89
+    },
+    {
+      "id": "Ashe",
+      "name": "Ashe",
+      "championId": "Ashe",
+      "url": "./models/Ashe.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "AurelionSol",
+      "name": "Aurelion Sol",
+      "championId": "AurelionSol",
+      "url": "./models/AurelionSol.glb",
+      "color": "#64748b",
+      "headTopY": 0.72
+    },
+    {
+      "id": "Aurora",
+      "name": "Aurora",
+      "championId": "Aurora",
+      "url": "./models/Aurora.glb",
+      "color": "#64748b",
+      "headTopY": 0.84
+    },
+    {
+      "id": "Azir",
+      "name": "Azir",
+      "championId": "Azir",
+      "url": "./models/Azir.glb",
+      "color": "#64748b",
+      "headTopY": 1
+    },
+    {
+      "id": "Bard",
+      "name": "Bard",
+      "championId": "Bard",
+      "url": "./models/Bard.glb",
+      "color": "#64748b",
+      "headTopY": 1.12
+    },
+    {
+      "id": "Belveth",
+      "name": "Bel'Veth",
+      "championId": "Belveth",
+      "url": "./models/Belveth.glb",
+      "color": "#64748b",
+      "headTopY": 0.96
+    },
+    {
+      "id": "Blitzcrank",
+      "name": "Blitzcrank",
+      "championId": "Blitzcrank",
+      "url": "./models/Blitzcrank.glb",
+      "color": "#eab308",
+      "headTopY": 1.12
+    },
+    {
+      "id": "Brand",
+      "name": "Brand",
+      "championId": "Brand",
+      "url": "./models/Brand.glb",
+      "color": "#64748b",
+      "headTopY": 0.92
+    },
+    {
+      "id": "Braum",
+      "name": "Braum",
+      "championId": "Braum",
+      "url": "./models/Braum.glb",
+      "color": "#38bdf8",
+      "headTopY": 1.1
+    },
+    {
+      "id": "Briar",
+      "name": "Briar",
+      "championId": "Briar",
+      "url": "./models/Briar.glb",
+      "color": "#64748b",
+      "headTopY": 0.78
+    },
+    {
+      "id": "Caitlyn",
+      "name": "Caitlyn",
+      "championId": "Caitlyn",
+      "url": "./models/Caitlyn.glb",
+      "color": "#4f46e5",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Camille",
+      "name": "Camille",
+      "championId": "Camille",
+      "url": "./models/Camille.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Cassiopeia",
+      "name": "Cassiopeia",
+      "championId": "Cassiopeia",
+      "url": "./models/Cassiopeia.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Chogath",
+      "name": "Cho'Gath",
+      "championId": "Chogath",
+      "url": "./models/Chogath.glb",
+      "color": "#64748b",
+      "headTopY": 0.97
+    },
+    {
+      "id": "Corki",
+      "name": "Corki",
+      "championId": "Corki",
+      "url": "./models/Corki.glb",
+      "color": "#64748b",
+      "headTopY": 0.54
+    },
+    {
+      "id": "Darius",
+      "name": "Darius",
+      "championId": "Darius",
+      "url": "./models/Darius.glb",
+      "color": "#991b1b",
+      "headTopY": 1.08
+    },
+    {
+      "id": "Diana",
+      "name": "Diana",
+      "championId": "Diana",
+      "url": "./models/Diana.glb",
+      "color": "#64748b",
+      "headTopY": 0.87
+    },
+    {
+      "id": "DrMundo",
+      "name": "Dr. Mundo",
+      "championId": "DrMundo",
+      "url": "./models/DrMundo.glb",
+      "color": "#64748b",
+      "headTopY": 1.1
+    },
+    {
+      "id": "Draven",
+      "name": "Draven",
+      "championId": "Draven",
+      "url": "./models/Draven.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Ekko",
+      "name": "Ekko",
+      "championId": "Ekko",
+      "url": "./models/Ekko.glb",
+      "color": "#2dd4bf",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Elise",
+      "name": "Elise",
+      "championId": "Elise",
+      "url": "./models/Elise.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Evelynn",
+      "name": "Evelynn",
+      "championId": "Evelynn",
+      "url": "./models/Evelynn.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Ezreal",
+      "name": "Ezreal",
+      "championId": "Ezreal",
+      "url": "./models/Ezreal.glb",
+      "color": "#facc15",
+      "headTopY": 0.86
+    },
+    {
+      "id": "FiddleSticks",
+      "name": "Fiddlesticks",
+      "championId": "FiddleSticks",
+      "url": "./models/FiddleSticks.glb",
+      "color": "#64748b",
+      "headTopY": 1
+    },
+    {
+      "id": "Fiora",
+      "name": "Fiora",
+      "championId": "Fiora",
+      "url": "./models/Fiora.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Fizz",
+      "name": "Fizz",
+      "championId": "Fizz",
+      "url": "./models/Fizz.glb",
+      "color": "#64748b",
+      "headTopY": 0.56
+    },
+    {
+      "id": "Galio",
+      "name": "Galio",
+      "championId": "Galio",
+      "url": "./models/Galio.glb",
+      "color": "#64748b",
+      "headTopY": 1.07
+    },
+    {
+      "id": "Gangplank",
+      "name": "Gangplank",
+      "championId": "Gangplank",
+      "url": "./models/Gangplank.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Garen",
+      "name": "Garen",
+      "championId": "Garen",
+      "url": "./models/Garen.glb",
+      "color": "#2563eb",
+      "headTopY": 1.04
+    },
+    {
+      "id": "Gnar",
+      "name": "Gnar",
+      "championId": "Gnar",
+      "url": "./models/Gnar.glb",
+      "color": "#64748b",
+      "headTopY": 0.52
+    },
+    {
+      "id": "Gragas",
+      "name": "Gragas",
+      "championId": "Gragas",
+      "url": "./models/Gragas.glb",
+      "color": "#64748b",
+      "headTopY": 1.02
+    },
+    {
+      "id": "Graves",
+      "name": "Graves",
+      "championId": "Graves",
+      "url": "./models/Graves.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Gwen",
+      "name": "Gwen",
+      "championId": "Gwen",
+      "url": "./models/Gwen.glb",
+      "color": "#64748b",
+      "headTopY": 0.84
+    },
+    {
+      "id": "Hecarim",
+      "name": "Hecarim",
+      "championId": "Hecarim",
+      "url": "./models/Hecarim.glb",
+      "color": "#64748b",
+      "headTopY": 1.1
+    },
+    {
+      "id": "Heimerdinger",
+      "name": "Heimerdinger",
+      "championId": "Heimerdinger",
+      "url": "./models/Heimerdinger.glb",
+      "color": "#64748b",
+      "headTopY": 0.55
+    },
+    {
+      "id": "Hwei",
+      "name": "Hwei",
+      "championId": "Hwei",
+      "url": "./models/Hwei.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Illaoi",
+      "name": "Illaoi",
+      "championId": "Illaoi",
+      "url": "./models/Illaoi.glb",
+      "color": "#64748b",
+      "headTopY": 0.98
+    },
+    {
+      "id": "Irelia",
+      "name": "Irelia",
+      "championId": "Irelia",
+      "url": "./models/Irelia.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Ivern",
+      "name": "Ivern",
+      "championId": "Ivern",
+      "url": "./models/Ivern.glb",
+      "color": "#64748b",
+      "headTopY": 1.04
+    },
+    {
+      "id": "Janna",
+      "name": "Janna",
+      "championId": "Janna",
+      "url": "./models/Janna.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "JarvanIV",
+      "name": "Jarvan IV",
+      "championId": "JarvanIV",
+      "url": "./models/JarvanIV.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Jax",
+      "name": "Jax",
+      "championId": "Jax",
+      "url": "./models/Jax.glb",
+      "color": "#64748b",
+      "headTopY": 0.96
+    },
+    {
+      "id": "Jayce",
+      "name": "Jayce",
+      "championId": "Jayce",
+      "url": "./models/Jayce.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Jhin",
+      "name": "Jhin",
+      "championId": "Jhin",
+      "url": "./models/Jhin.glb",
+      "color": "#9f1239",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Jinx",
+      "name": "Jinx",
+      "championId": "Jinx",
+      "url": "./models/Jinx.glb",
+      "color": "#3b82f6",
+      "headTopY": 0.83
+    },
+    {
+      "id": "KSante",
+      "name": "K'Sante",
+      "championId": "KSante",
+      "url": "./models/KSante.glb",
+      "color": "#64748b",
+      "headTopY": 1.08
+    },
+    {
+      "id": "Kaisa",
+      "name": "Kai'Sa",
+      "championId": "Kaisa",
+      "url": "./models/Kaisa.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Kalista",
+      "name": "Kalista",
+      "championId": "Kalista",
+      "url": "./models/Kalista.glb",
+      "color": "#64748b",
+      "headTopY": 0.87
+    },
+    {
+      "id": "Karma",
+      "name": "Karma",
+      "championId": "Karma",
+      "url": "./models/Karma.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Karthus",
+      "name": "Karthus",
+      "championId": "Karthus",
+      "url": "./models/Karthus.glb",
+      "color": "#64748b",
+      "headTopY": 0.96
+    },
+    {
+      "id": "Kassadin",
+      "name": "Kassadin",
+      "championId": "Kassadin",
+      "url": "./models/Kassadin.glb",
+      "color": "#64748b",
+      "headTopY": 0.95
+    },
+    {
+      "id": "Katarina",
+      "name": "Katarina",
+      "championId": "Katarina",
+      "url": "./models/Katarina.glb",
+      "color": "#b91c1c",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Kayle",
+      "name": "Kayle",
+      "championId": "Kayle",
+      "url": "./models/Kayle.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Kayn",
+      "name": "Kayn",
+      "championId": "Kayn",
+      "url": "./models/Kayn.glb",
+      "color": "#64748b",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Kennen",
+      "name": "Kennen",
+      "championId": "Kennen",
+      "url": "./models/Kennen.glb",
+      "color": "#64748b",
+      "headTopY": 0.52
+    },
+    {
+      "id": "Khazix",
+      "name": "Kha'Zix",
+      "championId": "Khazix",
+      "url": "./models/Khazix.glb",
+      "color": "#64748b",
+      "headTopY": 0.97
+    },
+    {
+      "id": "Kindred",
+      "name": "Kindred",
+      "championId": "Kindred",
+      "url": "./models/Kindred.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Kled",
+      "name": "Kled",
+      "championId": "Kled",
+      "url": "./models/Kled.glb",
+      "color": "#64748b",
+      "headTopY": 0.58
+    },
+    {
+      "id": "KogMaw",
+      "name": "Kog'Maw",
+      "championId": "KogMaw",
+      "url": "./models/KogMaw.glb",
+      "color": "#64748b",
+      "headTopY": 0.74
+    },
+    {
+      "id": "Leblanc",
+      "name": "LeBlanc",
+      "championId": "Leblanc",
+      "url": "./models/Leblanc.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "LeeSin",
+      "name": "Lee Sin",
+      "championId": "LeeSin",
+      "url": "./models/LeeSin.glb",
+      "color": "#ea580c",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Leona",
+      "name": "Leona",
+      "championId": "Leona",
+      "url": "./models/Leona.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Lillia",
+      "name": "Lillia",
+      "championId": "Lillia",
+      "url": "./models/Lillia.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Lissandra",
+      "name": "Lissandra",
+      "championId": "Lissandra",
+      "url": "./models/Lissandra.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Locke",
+      "name": "Locke",
+      "championId": "Locke",
+      "url": "./models/Locke.glb",
+      "color": "#64748b",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Lucian",
+      "name": "Lucian",
+      "championId": "Lucian",
+      "url": "./models/Lucian.glb",
+      "color": "#64748b",
+      "headTopY": 0.92
+    },
+    {
+      "id": "Lulu",
+      "name": "Lulu",
+      "championId": "Lulu",
+      "url": "./models/Lulu.glb",
+      "color": "#64748b",
+      "headTopY": 0.54
+    },
+    {
+      "id": "Lux",
+      "name": "Lux",
+      "championId": "Lux",
+      "url": "./models/Lux.glb",
+      "color": "#f59e0b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Malphite",
+      "name": "Malphite",
+      "championId": "Malphite",
+      "url": "./models/Malphite.glb",
+      "color": "#64748b",
+      "headTopY": 1.28
+    },
+    {
+      "id": "Malzahar",
+      "name": "Malzahar",
+      "championId": "Malzahar",
+      "url": "./models/Malzahar.glb",
+      "color": "#64748b",
+      "headTopY": 0.9
+    },
+    {
+      "id": "Maokai",
+      "name": "Maokai",
+      "championId": "Maokai",
+      "url": "./models/Maokai.glb",
+      "color": "#64748b",
+      "headTopY": 1.16
+    },
+    {
+      "id": "MasterYi",
+      "name": "Master Yi",
+      "championId": "MasterYi",
+      "url": "./models/MasterYi.glb",
+      "color": "#64748b",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Mel",
+      "name": "Mel",
+      "championId": "Mel",
+      "url": "./models/Mel.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Milio",
+      "name": "Milio",
+      "championId": "Milio",
+      "url": "./models/Milio.glb",
+      "color": "#64748b",
+      "headTopY": 0.64
+    },
+    {
+      "id": "MissFortune",
+      "name": "Miss Fortune",
+      "championId": "MissFortune",
+      "url": "./models/MissFortune.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Mordekaiser",
+      "name": "Mordekaiser",
+      "championId": "Mordekaiser",
+      "url": "./models/Mordekaiser.glb",
+      "color": "#059669",
+      "headTopY": 1.18
+    },
+    {
+      "id": "Morgana",
+      "name": "Morgana",
+      "championId": "Morgana",
+      "url": "./models/Morgana.glb",
+      "color": "#64748b",
+      "headTopY": 0.75
+    },
+    {
+      "id": "Naafiri",
+      "name": "Naafiri",
+      "championId": "Naafiri",
+      "url": "./models/Naafiri.glb",
+      "color": "#64748b",
+      "headTopY": 0.7
+    },
+    {
+      "id": "Nami",
+      "name": "Nami",
+      "championId": "Nami",
+      "url": "./models/Nami.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Nasus",
+      "name": "Nasus",
+      "championId": "Nasus",
+      "url": "./models/Nasus.glb",
+      "color": "#64748b",
+      "headTopY": 1.14
+    },
+    {
+      "id": "Nautilus",
+      "name": "Nautilus",
+      "championId": "Nautilus",
+      "url": "./models/Nautilus.glb",
+      "color": "#64748b",
+      "headTopY": 1.26
+    },
+    {
+      "id": "Neeko",
+      "name": "Neeko",
+      "championId": "Neeko",
+      "url": "./models/Neeko.glb",
+      "color": "#64748b",
+      "headTopY": 0.83
+    },
+    {
+      "id": "Nidalee",
+      "name": "Nidalee",
+      "championId": "Nidalee",
+      "url": "./models/Nidalee.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Nilah",
+      "name": "Nilah",
+      "championId": "Nilah",
+      "url": "./models/Nilah.glb",
+      "color": "#64748b",
+      "headTopY": 0.84
+    },
+    {
+      "id": "Nocturne",
+      "name": "Nocturne",
+      "championId": "Nocturne",
+      "url": "./models/Nocturne.glb",
+      "color": "#64748b",
+      "headTopY": 0.77
+    },
+    {
+      "id": "Nunu",
+      "name": "Nunu",
+      "championId": "Nunu",
+      "url": "./models/Nunu.glb",
+      "color": "#64748b",
+      "headTopY": 0.76
+    },
+    {
+      "id": "Olaf",
+      "name": "Olaf",
+      "championId": "Olaf",
+      "url": "./models/Olaf.glb",
+      "color": "#64748b",
+      "headTopY": 0.97
+    },
+    {
+      "id": "Orianna",
+      "name": "Orianna",
+      "championId": "Orianna",
+      "url": "./models/Orianna.glb",
+      "color": "#64748b",
+      "headTopY": 0.84
+    },
+    {
+      "id": "Ornn",
+      "name": "Ornn",
+      "championId": "Ornn",
+      "url": "./models/Ornn.glb",
+      "color": "#64748b",
+      "headTopY": 1.2
+    },
+    {
+      "id": "Pantheon",
+      "name": "Pantheon",
+      "championId": "Pantheon",
+      "url": "./models/Pantheon.glb",
+      "color": "#64748b",
+      "headTopY": 0.97
+    },
+    {
+      "id": "Poppy",
+      "name": "Poppy",
+      "championId": "Poppy",
+      "url": "./models/Poppy.glb",
+      "color": "#64748b",
+      "headTopY": 0.52
+    },
+    {
+      "id": "Pyke",
+      "name": "Pyke",
+      "championId": "Pyke",
+      "url": "./models/Pyke.glb",
+      "color": "#0f766e",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Qiyana",
+      "name": "Qiyana",
+      "championId": "Qiyana",
+      "url": "./models/Qiyana.glb",
+      "color": "#64748b",
+      "headTopY": 0.84
+    },
+    {
+      "id": "Quinn",
+      "name": "Quinn",
+      "championId": "Quinn",
+      "url": "./models/Quinn.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Rakan",
+      "name": "Rakan",
+      "championId": "Rakan",
+      "url": "./models/Rakan.glb",
+      "color": "#64748b",
+      "headTopY": 0.92
+    },
+    {
+      "id": "Rammus",
+      "name": "Rammus",
+      "championId": "Rammus",
+      "url": "./models/Rammus.glb",
+      "color": "#64748b",
+      "headTopY": 0.72
+    },
+    {
+      "id": "RekSai",
+      "name": "Rek'Sai",
+      "championId": "RekSai",
+      "url": "./models/RekSai.glb",
+      "color": "#64748b",
+      "headTopY": 1.06
+    },
+    {
+      "id": "Rell",
+      "name": "Rell",
+      "championId": "Rell",
+      "url": "./models/Rell.glb",
+      "color": "#64748b",
+      "headTopY": 1.04
+    },
+    {
+      "id": "Renata",
+      "name": "Renata Glasc",
+      "championId": "Renata",
+      "url": "./models/Renata.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Renekton",
+      "name": "Renekton",
+      "championId": "Renekton",
+      "url": "./models/Renekton.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Rengar",
+      "name": "Rengar",
+      "championId": "Rengar",
+      "url": "./models/Rengar.glb",
+      "color": "#64748b",
+      "headTopY": 1
+    },
+    {
+      "id": "Riven",
+      "name": "Riven",
+      "championId": "Riven",
+      "url": "./models/Riven.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Rumble",
+      "name": "Rumble",
+      "championId": "Rumble",
+      "url": "./models/Rumble.glb",
+      "color": "#64748b",
+      "headTopY": 0.62
+    },
+    {
+      "id": "Ryze",
+      "name": "Ryze",
+      "championId": "Ryze",
+      "url": "./models/Ryze.glb",
+      "color": "#64748b",
+      "headTopY": 0.9
+    },
+    {
+      "id": "Samira",
+      "name": "Samira",
+      "championId": "Samira",
+      "url": "./models/Samira.glb",
+      "color": "#64748b",
+      "headTopY": 0.87
+    },
+    {
+      "id": "Sejuani",
+      "name": "Sejuani",
+      "championId": "Sejuani",
+      "url": "./models/Sejuani.glb",
+      "color": "#64748b",
+      "headTopY": 1.04
+    },
+    {
+      "id": "Senna",
+      "name": "Senna",
+      "championId": "Senna",
+      "url": "./models/Senna.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Seraphine",
+      "name": "Seraphine",
+      "championId": "Seraphine",
+      "url": "./models/Seraphine.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Sett",
+      "name": "Sett",
+      "championId": "Sett",
+      "url": "./models/Sett.glb",
+      "color": "#64748b",
+      "headTopY": 0.99
+    },
+    {
+      "id": "Shaco",
+      "name": "Shaco",
+      "championId": "Shaco",
+      "url": "./models/Shaco.glb",
+      "color": "#64748b",
+      "headTopY": 0.89
+    },
+    {
+      "id": "Shen",
+      "name": "Shen",
+      "championId": "Shen",
+      "url": "./models/Shen.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Shyvana",
+      "name": "Shyvana",
+      "championId": "Shyvana",
+      "url": "./models/Shyvana.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Singed",
+      "name": "Singed",
+      "championId": "Singed",
+      "url": "./models/Singed.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Sion",
+      "name": "Sion",
+      "championId": "Sion",
+      "url": "./models/Sion.glb",
+      "color": "#64748b",
+      "headTopY": 1.24
+    },
+    {
+      "id": "Sivir",
+      "name": "Sivir",
+      "championId": "Sivir",
+      "url": "./models/Sivir.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Skarner",
+      "name": "Skarner",
+      "championId": "Skarner",
+      "url": "./models/Skarner.glb",
+      "color": "#64748b",
+      "headTopY": 0.88
+    },
+    {
+      "id": "Smolder",
+      "name": "Smolder",
+      "championId": "Smolder",
+      "url": "./models/Smolder.glb",
+      "color": "#64748b",
+      "headTopY": 0.58
+    },
+    {
+      "id": "Sona",
+      "name": "Sona",
+      "championId": "Sona",
+      "url": "./models/Sona.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Soraka",
+      "name": "Soraka",
+      "championId": "Soraka",
+      "url": "./models/Soraka.glb",
+      "color": "#64748b",
+      "headTopY": 0.87
+    },
+    {
+      "id": "Swain",
+      "name": "Swain",
+      "championId": "Swain",
+      "url": "./models/Swain.glb",
+      "color": "#64748b",
+      "headTopY": 0.95
+    },
+    {
+      "id": "Sylas",
+      "name": "Sylas",
+      "championId": "Sylas",
+      "url": "./models/Sylas.glb",
+      "color": "#64748b",
+      "headTopY": 0.95
+    },
+    {
+      "id": "Syndra",
+      "name": "Syndra",
+      "championId": "Syndra",
+      "url": "./models/Syndra.glb",
+      "color": "#64748b",
+      "headTopY": 0.87
+    },
+    {
+      "id": "TahmKench",
+      "name": "Tahm Kench",
+      "championId": "TahmKench",
+      "url": "./models/TahmKench.glb",
+      "color": "#64748b",
+      "headTopY": 0.9
+    },
+    {
+      "id": "Taliyah",
+      "name": "Taliyah",
+      "championId": "Taliyah",
+      "url": "./models/Taliyah.glb",
+      "color": "#64748b",
+      "headTopY": 0.84
+    },
+    {
+      "id": "Talon",
+      "name": "Talon",
+      "championId": "Talon",
+      "url": "./models/Talon.glb",
+      "color": "#64748b",
+      "headTopY": 0.9
+    },
+    {
+      "id": "Taric",
+      "name": "Taric",
+      "championId": "Taric",
+      "url": "./models/Taric.glb",
+      "color": "#64748b",
+      "headTopY": 0.97
+    },
+    {
+      "id": "Teemo",
+      "name": "Teemo",
+      "championId": "Teemo",
+      "url": "./models/Teemo.glb",
+      "color": "#65a30d",
+      "headTopY": 0.5
+    },
+    {
+      "id": "Thresh",
+      "name": "Thresh",
+      "championId": "Thresh",
+      "url": "./models/Thresh.glb",
+      "color": "#10b981",
+      "headTopY": 1
+    },
+    {
+      "id": "Tristana",
+      "name": "Tristana",
+      "championId": "Tristana",
+      "url": "./models/Tristana.glb",
+      "color": "#64748b",
+      "headTopY": 0.51
+    },
+    {
+      "id": "Trundle",
+      "name": "Trundle",
+      "championId": "Trundle",
+      "url": "./models/Trundle.glb",
+      "color": "#64748b",
+      "headTopY": 1.12
+    },
+    {
+      "id": "Tryndamere",
+      "name": "Tryndamere",
+      "championId": "Tryndamere",
+      "url": "./models/Tryndamere.glb",
+      "color": "#64748b",
+      "headTopY": 0.97
+    },
+    {
+      "id": "TwistedFate",
+      "name": "Twisted Fate",
+      "championId": "TwistedFate",
+      "url": "./models/TwistedFate.glb",
+      "color": "#64748b",
+      "headTopY": 0.92
+    },
+    {
+      "id": "Twitch",
+      "name": "Twitch",
+      "championId": "Twitch",
+      "url": "./models/Twitch.glb",
+      "color": "#64748b",
+      "headTopY": 0.72
+    },
+    {
+      "id": "Udyr",
+      "name": "Udyr",
+      "championId": "Udyr",
+      "url": "./models/Udyr.glb",
+      "color": "#64748b",
+      "headTopY": 0.99
+    },
+    {
+      "id": "Urgot",
+      "name": "Urgot",
+      "championId": "Urgot",
+      "url": "./models/Urgot.glb",
+      "color": "#64748b",
+      "headTopY": 0.87
+    },
+    {
+      "id": "Varus",
+      "name": "Varus",
+      "championId": "Varus",
+      "url": "./models/Varus.glb",
+      "color": "#64748b",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Vayne",
+      "name": "Vayne",
+      "championId": "Vayne",
+      "url": "./models/Vayne.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Veigar",
+      "name": "Veigar",
+      "championId": "Veigar",
+      "url": "./models/Veigar.glb",
+      "color": "#64748b",
+      "headTopY": 0.54
+    },
+    {
+      "id": "Velkoz",
+      "name": "Vel'Koz",
+      "championId": "Velkoz",
+      "url": "./models/Velkoz.glb",
+      "color": "#64748b",
+      "headTopY": 0.98
+    },
+    {
+      "id": "Vex",
+      "name": "Vex",
+      "championId": "Vex",
+      "url": "./models/Vex.glb",
+      "color": "#64748b",
+      "headTopY": 0.54
+    },
+    {
+      "id": "Vi",
+      "name": "Vi",
+      "championId": "Vi",
+      "url": "./models/Vi.glb",
+      "color": "#ec4899",
+      "headTopY": 0.9
+    },
+    {
+      "id": "Viego",
+      "name": "Viego",
+      "championId": "Viego",
+      "url": "./models/Viego.glb",
+      "color": "#14b8a6",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Viktor",
+      "name": "Viktor",
+      "championId": "Viktor",
+      "url": "./models/Viktor.glb",
+      "color": "#64748b",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Vladimir",
+      "name": "Vladimir",
+      "championId": "Vladimir",
+      "url": "./models/Vladimir.glb",
+      "color": "#64748b",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Volibear",
+      "name": "Volibear",
+      "championId": "Volibear",
+      "url": "./models/Volibear.glb",
+      "color": "#64748b",
+      "headTopY": 1.2
+    },
+    {
+      "id": "Warwick",
+      "name": "Warwick",
+      "championId": "Warwick",
+      "url": "./models/Warwick.glb",
+      "color": "#64748b",
+      "headTopY": 1
+    },
+    {
+      "id": "MonkeyKing",
+      "name": "Wukong",
+      "championId": "MonkeyKing",
+      "url": "./models/MonkeyKing.glb",
+      "color": "#64748b",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Xayah",
+      "name": "Xayah",
+      "championId": "Xayah",
+      "url": "./models/Xayah.glb",
+      "color": "#64748b",
+      "headTopY": 0.85
+    },
+    {
+      "id": "Xerath",
+      "name": "Xerath",
+      "championId": "Xerath",
+      "url": "./models/Xerath.glb",
+      "color": "#64748b",
+      "headTopY": 1
+    },
+    {
+      "id": "XinZhao",
+      "name": "Xin Zhao",
+      "championId": "XinZhao",
+      "url": "./models/XinZhao.glb",
+      "color": "#64748b",
+      "headTopY": 0.93
+    },
+    {
+      "id": "Yasuo",
+      "name": "Yasuo",
+      "championId": "Yasuo",
+      "url": "./models/Yasuo.glb",
+      "color": "#0284c7",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Yone",
+      "name": "Yone",
+      "championId": "Yone",
+      "url": "./models/Yone.glb",
+      "color": "#e2e8f0",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Yorick",
+      "name": "Yorick",
+      "championId": "Yorick",
+      "url": "./models/Yorick.glb",
+      "color": "#64748b",
+      "headTopY": 0.84
+    },
+    {
+      "id": "Yunara",
+      "name": "Yunara",
+      "championId": "Yunara",
+      "url": "./models/Yunara.glb",
+      "color": "#64748b",
+      "headTopY": 0.86
+    },
+    {
+      "id": "Yuumi",
+      "name": "Yuumi",
+      "championId": "Yuumi",
+      "url": "./models/Yuumi.glb",
+      "color": "#64748b",
+      "headTopY": 0.42
+    },
+    {
+      "id": "Zaahen",
+      "name": "Zaahen",
+      "championId": "Zaahen",
+      "url": "./models/Zaahen.glb",
+      "color": "#64748b",
+      "headTopY": 0.79
+    },
+    {
+      "id": "Zac",
+      "name": "Zac",
+      "championId": "Zac",
+      "url": "./models/Zac.glb",
+      "color": "#64748b",
+      "headTopY": 1.18
+    },
+    {
+      "id": "Zed",
+      "name": "Zed",
+      "championId": "Zed",
+      "url": "./models/Zed.glb",
+      "color": "#dc2626",
+      "headTopY": 0.94
+    },
+    {
+      "id": "Zeri",
+      "name": "Zeri",
+      "championId": "Zeri",
+      "url": "./models/Zeri.glb",
+      "color": "#64748b",
+      "headTopY": 0.83
+    },
+    {
+      "id": "Ziggs",
+      "name": "Ziggs",
+      "championId": "Ziggs",
+      "url": "./models/Ziggs.glb",
+      "color": "#64748b",
+      "headTopY": 0.52
+    },
+    {
+      "id": "Zilean",
+      "name": "Zilean",
+      "championId": "Zilean",
+      "url": "./models/Zilean.glb",
+      "color": "#64748b",
+      "headTopY": 0.9
+    },
+    {
+      "id": "Zoe",
+      "name": "Zoe",
+      "championId": "Zoe",
+      "url": "./models/Zoe.glb",
+      "color": "#64748b",
+      "headTopY": 0.72
+    },
+    {
+      "id": "Zyra",
+      "name": "Zyra",
+      "championId": "Zyra",
+      "url": "./models/Zyra.glb",
+      "color": "#64748b",
+      "headTopY": 0.87
+    }
+  ]
+}

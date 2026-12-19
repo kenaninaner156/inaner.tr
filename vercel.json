@@ -1,5 +1,43 @@
 {
+  "redirects": [
+    { "source": "/1", "destination": "/1/", "permanent": false }
+  ],
   "headers": [
+    {
+      "source": "/1",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive, nosnippet, noimageindex"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/1/",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive, nosnippet, noimageindex"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/1/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive, nosnippet, noimageindex"
+        }
+      ]
+    },
     {
       "source": "/(service-worker\\.js|sw\\.js|registerSW\\.js|workbox-.*\\.js|manifest\\.json|manifest\\.webmanifest|firebase-messaging-sw\\.js|version\\.json)",
       "headers": [
@@ -42,6 +80,6 @@
     { "source": "/version.json", "destination": "/version.json" },
     { "source": "/firebase-messaging-sw.js", "destination": "/firebase-messaging-sw.js" },
     { "source": "/manifest.json", "destination": "/manifest.json" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|1(?:/|$)).*)", "destination": "/index.html" }
   ]
 }
