@@ -1,0 +1,567 @@
+{
+  "gallinera_chair": {
+    "file": "./models/kahve/props/gallinera_chair/gallinera_chair_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.291,
+        0,
+        -0.266
+      ],
+      "max": [
+        0.29,
+        1.034,
+        0.338
+      ],
+      "size": [
+        0.581,
+        1.034,
+        0.604
+      ],
+      "meshes": [
+        "Cube.021"
+      ]
+    }
+  },
+  "dining_chair_02": {
+    "file": "./models/kahve/props/dining_chair_02/dining_chair_02_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.217,
+        0.001,
+        -0.331
+      ],
+      "max": [
+        0.217,
+        0.975,
+        0.245
+      ],
+      "size": [
+        0.434,
+        0.973,
+        0.576
+      ],
+      "meshes": [
+        "Cube.054"
+      ]
+    }
+  },
+  "round_wooden_table_02": {
+    "file": "./models/kahve/props/round_wooden_table_02/round_wooden_table_02_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.398,
+        0,
+        -0.398
+      ],
+      "max": [
+        0.398,
+        0.746,
+        0.398
+      ],
+      "size": [
+        0.796,
+        0.746,
+        0.796
+      ],
+      "meshes": [
+        "Plane.006"
+      ]
+    }
+  },
+  "GreenChair_01": {
+    "file": "./models/kahve/props/GreenChair_01/GreenChair_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.337,
+        -0.001,
+        -0.378
+      ],
+      "max": [
+        0.336,
+        1.058,
+        0.286
+      ],
+      "size": [
+        0.673,
+        1.059,
+        0.664
+      ],
+      "meshes": [
+        "classic-chair.003"
+      ]
+    }
+  },
+  "small_wooden_table_01": {
+    "file": "./models/kahve/props/small_wooden_table_01/small_wooden_table_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.458,
+        0,
+        -0.22
+      ],
+      "max": [
+        0.458,
+        0.533,
+        0.22
+      ],
+      "size": [
+        0.916,
+        0.533,
+        0.44
+      ],
+      "meshes": [
+        "Cylinder.002"
+      ]
+    }
+  },
+  "folding_wooden_stool": {
+    "file": "./models/kahve/props/folding_wooden_stool/folding_wooden_stool_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.263,
+        0,
+        -0.272
+      ],
+      "max": [
+        0.265,
+        0.442,
+        0.275
+      ],
+      "size": [
+        0.528,
+        0.442,
+        0.547
+      ],
+      "meshes": [
+        "Plane"
+      ]
+    }
+  },
+  "plastic_monobloc_chair_01": {
+    "file": "./models/kahve/props/plastic_monobloc_chair_01/plastic_monobloc_chair_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.321,
+        0,
+        -0.336
+      ],
+      "max": [
+        0.321,
+        0.88,
+        0.292
+      ],
+      "size": [
+        0.642,
+        0.88,
+        0.628
+      ],
+      "meshes": [
+        "Plane.002"
+      ]
+    }
+  },
+  "gallinera_table": {
+    "file": "./models/kahve/props/gallinera_table/gallinera_table_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.415,
+        0,
+        -0.259
+      ],
+      "max": [
+        0.415,
+        0.488,
+        0.259
+      ],
+      "size": [
+        0.83,
+        0.488,
+        0.518
+      ],
+      "meshes": [
+        "Cube.005",
+        "Cube.001",
+        "Cube.002"
+      ]
+    }
+  },
+  "wooden_display_shelves_01": {
+    "file": "./models/kahve/props/wooden_display_shelves_01/wooden_display_shelves_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.186,
+        0,
+        -0.539
+      ],
+      "max": [
+        0.186,
+        1.557,
+        0.539
+      ],
+      "size": [
+        0.372,
+        1.556,
+        1.078
+      ],
+      "meshes": [
+        "Cube.026",
+        "Cube.035",
+        "Cube.020",
+        "Cube.033"
+      ]
+    }
+  },
+  "vintage_cabinet_01": {
+    "file": "./models/kahve/props/vintage_cabinet_01/vintage_cabinet_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -1.011,
+        -0.341,
+        -0.278
+      ],
+      "max": [
+        1.011,
+        2.234,
+        0.371
+      ],
+      "size": [
+        2.022,
+        2.576,
+        0.648
+      ],
+      "meshes": [
+        "Plane.056",
+        "Plane.004",
+        "Plane.001",
+        "Plane.002",
+        "Plane.003",
+        "Plane.005",
+        "Plane.006",
+        "Plane.007"
+      ]
+    }
+  },
+  "tea_set_01": {
+    "file": "./models/kahve/props/tea_set_01/tea_set_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.094,
+        -0.001,
+        -0.129
+      ],
+      "max": [
+        0.094,
+        0.163,
+        0.139
+      ],
+      "size": [
+        0.188,
+        0.163,
+        0.268
+      ],
+      "meshes": [
+        "Circle.009",
+        "Circle.012",
+        "Circle.022",
+        "Circle.023",
+        "Circle.027",
+        "Circle.001",
+        "Circle.003",
+        "Circle.002",
+        "Circle.004",
+        "Circle.005"
+      ]
+    }
+  },
+  "vintage_electric_kettle": {
+    "file": "./models/kahve/props/vintage_electric_kettle/vintage_electric_kettle_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.165,
+        0,
+        -0.124
+      ],
+      "max": [
+        0.156,
+        0.305,
+        0.124
+      ],
+      "size": [
+        0.321,
+        0.305,
+        0.249
+      ],
+      "meshes": [
+        "Circle.012"
+      ]
+    }
+  },
+  "Television_01": {
+    "file": "./models/kahve/props/Television_01/Television_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.3,
+        0,
+        -0.258
+      ],
+      "max": [
+        0.3,
+        0.457,
+        0.212
+      ],
+      "size": [
+        0.6,
+        0.457,
+        0.471
+      ],
+      "meshes": [
+        "Cube.021"
+      ]
+    }
+  },
+  "side_table_01": {
+    "file": "./models/kahve/props/side_table_01/side_table_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.275,
+        -0.002,
+        -0.225
+      ],
+      "max": [
+        0.275,
+        0.548,
+        0.225
+      ],
+      "size": [
+        0.55,
+        0.551,
+        0.45
+      ],
+      "meshes": [
+        "Cube.011"
+      ]
+    }
+  },
+  "wall_clock": {
+    "file": "./models/kahve/props/wall_clock/wall_clock_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.16,
+        -0.16,
+        0
+      ],
+      "max": [
+        0.16,
+        0.16,
+        0.047
+      ],
+      "size": [
+        0.32,
+        0.32,
+        0.047
+      ],
+      "meshes": [
+        "minutes.001",
+        "hub.001",
+        "hours.001",
+        "frame.001"
+      ]
+    }
+  },
+  "hanging_industrial_lamp": {
+    "file": "./models/kahve/props/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.275,
+        -1.34,
+        -0.275
+      ],
+      "max": [
+        0.275,
+        0.015,
+        0.275
+      ],
+      "size": [
+        0.55,
+        1.355,
+        0.55
+      ],
+      "meshes": [
+        "Cylinder"
+      ]
+    }
+  },
+  "television_02": {
+    "file": "./models/kahve/props/television_02/television_02_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.202,
+        0,
+        -0.228
+      ],
+      "max": [
+        0.198,
+        0.411,
+        0.122
+      ],
+      "size": [
+        0.4,
+        0.411,
+        0.35
+      ],
+      "meshes": [
+        "Cube.001"
+      ]
+    }
+  },
+  "CoffeeCart_01": {
+    "file": "./models/kahve/props/CoffeeCart_01/CoffeeCart_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -1.397,
+        0.004,
+        -0.558
+      ],
+      "max": [
+        0.771,
+        1.722,
+        0.516
+      ],
+      "size": [
+        2.168,
+        1.718,
+        1.073
+      ],
+      "meshes": [
+        "Bottom_Cart",
+        "Top_Cart",
+        "Mugs"
+      ]
+    }
+  },
+  "portable_cassette_player": {
+    "file": "./models/kahve/props/portable_cassette_player/portable_cassette_player_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.069,
+        -0.052,
+        -0.02
+      ],
+      "max": [
+        0.082,
+        0.086,
+        0.017
+      ],
+      "size": [
+        0.151,
+        0.139,
+        0.037
+      ],
+      "meshes": [
+        "Plane.097",
+        "Cylinder.015",
+        "Cube.017"
+      ]
+    }
+  },
+  "potted_plant_04": {
+    "file": "./models/kahve/props/potted_plant_04/potted_plant_04_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.084,
+        0,
+        -0.084
+      ],
+      "max": [
+        0.084,
+        0.268,
+        0.101
+      ],
+      "size": [
+        0.168,
+        0.267,
+        0.185
+      ],
+      "meshes": [
+        "HaworthiaScan_Model_2.001",
+        "Plane.118",
+        "Plane.116",
+        "Mesh"
+      ]
+    }
+  },
+  "industrial_wall_lamp": {
+    "file": "./models/kahve/props/industrial_wall_lamp/industrial_wall_lamp_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.137,
+        -0.215,
+        0
+      ],
+      "max": [
+        0.137,
+        0.215,
+        0.14
+      ],
+      "size": [
+        0.273,
+        0.43,
+        0.14
+      ],
+      "meshes": [
+        "Sphere.004"
+      ]
+    }
+  },
+  "potted_plant_02": {
+    "file": "./models/kahve/props/potted_plant_02/potted_plant_02_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.394,
+        -0.097,
+        -0.421
+      ],
+      "max": [
+        0.335,
+        0.536,
+        0.336
+      ],
+      "size": [
+        0.729,
+        0.633,
+        0.757
+      ],
+      "meshes": [
+        "Circle",
+        "Circle.001",
+        "low.008"
+      ]
+    }
+  },
+  "potted_plant_01": {
+    "file": "./models/kahve/props/potted_plant_01/potted_plant_01_1k.gltf",
+    "bounds": {
+      "min": [
+        -0.338,
+        0,
+        -0.364
+      ],
+      "max": [
+        0.249,
+        1.336,
+        0.27
+      ],
+      "size": [
+        0.587,
+        1.336,
+        0.634
+      ],
+      "meshes": [
+        "potted_plant_01_base_low",
+        "Circle.008",
+        "Circle.002",
+        "Plane.070"
+      ]
+    }
+  }
+}
