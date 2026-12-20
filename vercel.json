@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/**/*.js": {
+      "excludeFiles": "{public/**,dist/**,.git/**,.agents/**,backups/**,drive_storage/**}"
+    }
+  },
   "redirects": [
     { "source": "/1", "destination": "/1/", "permanent": false }
   ],
