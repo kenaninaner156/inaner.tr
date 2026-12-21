@@ -1,6 +1,6 @@
 {
   "gallinera_chair": {
-    "file": "./models/kahve/props/gallinera_chair/gallinera_chair_1k.gltf",
+    "file": "./models/kahve/props/gallinera_chair.glb",
     "bounds": {
       "min": [
         -0.291,
@@ -23,7 +23,7 @@
     }
   },
   "dining_chair_02": {
-    "file": "./models/kahve/props/dining_chair_02/dining_chair_02_1k.gltf",
+    "file": "./models/kahve/props/dining_chair_02.glb",
     "bounds": {
       "min": [
         -0.217,
@@ -46,7 +46,7 @@
     }
   },
   "round_wooden_table_02": {
-    "file": "./models/kahve/props/round_wooden_table_02/round_wooden_table_02_1k.gltf",
+    "file": "./models/kahve/props/round_wooden_table_02.glb",
     "bounds": {
       "min": [
         -0.398,
@@ -69,7 +69,7 @@
     }
   },
   "GreenChair_01": {
-    "file": "./models/kahve/props/GreenChair_01/GreenChair_01_1k.gltf",
+    "file": "./models/kahve/props/GreenChair_01.glb",
     "bounds": {
       "min": [
         -0.337,
@@ -92,7 +92,7 @@
     }
   },
   "small_wooden_table_01": {
-    "file": "./models/kahve/props/small_wooden_table_01/small_wooden_table_01_1k.gltf",
+    "file": "./models/kahve/props/small_wooden_table_01.glb",
     "bounds": {
       "min": [
         -0.458,
@@ -115,7 +115,7 @@
     }
   },
   "folding_wooden_stool": {
-    "file": "./models/kahve/props/folding_wooden_stool/folding_wooden_stool_1k.gltf",
+    "file": "./models/kahve/props/folding_wooden_stool.glb",
     "bounds": {
       "min": [
         -0.263,
@@ -138,7 +138,7 @@
     }
   },
   "plastic_monobloc_chair_01": {
-    "file": "./models/kahve/props/plastic_monobloc_chair_01/plastic_monobloc_chair_01_1k.gltf",
+    "file": "./models/kahve/props/plastic_monobloc_chair_01.glb",
     "bounds": {
       "min": [
         -0.321,
@@ -161,7 +161,7 @@
     }
   },
   "gallinera_table": {
-    "file": "./models/kahve/props/gallinera_table/gallinera_table_1k.gltf",
+    "file": "./models/kahve/props/gallinera_table.glb",
     "bounds": {
       "min": [
         -0.415,
@@ -186,7 +186,7 @@
     }
   },
   "wooden_display_shelves_01": {
-    "file": "./models/kahve/props/wooden_display_shelves_01/wooden_display_shelves_01_1k.gltf",
+    "file": "./models/kahve/props/wooden_display_shelves_01.glb",
     "bounds": {
       "min": [
         -0.186,
@@ -212,7 +212,7 @@
     }
   },
   "vintage_cabinet_01": {
-    "file": "./models/kahve/props/vintage_cabinet_01/vintage_cabinet_01_1k.gltf",
+    "file": "./models/kahve/props/vintage_cabinet_01.glb",
     "bounds": {
       "min": [
         -1.011,
@@ -242,7 +242,7 @@
     }
   },
   "tea_set_01": {
-    "file": "./models/kahve/props/tea_set_01/tea_set_01_1k.gltf",
+    "file": "./models/kahve/props/tea_set_01.glb",
     "bounds": {
       "min": [
         -0.094,
@@ -274,7 +274,7 @@
     }
   },
   "vintage_electric_kettle": {
-    "file": "./models/kahve/props/vintage_electric_kettle/vintage_electric_kettle_1k.gltf",
+    "file": "./models/kahve/props/vintage_electric_kettle.glb",
     "bounds": {
       "min": [
         -0.165,
@@ -297,7 +297,7 @@
     }
   },
   "Television_01": {
-    "file": "./models/kahve/props/Television_01/Television_01_1k.gltf",
+    "file": "./models/kahve/props/Television_01.glb",
     "bounds": {
       "min": [
         -0.3,
@@ -320,7 +320,7 @@
     }
   },
   "side_table_01": {
-    "file": "./models/kahve/props/side_table_01/side_table_01_1k.gltf",
+    "file": "./models/kahve/props/side_table_01.glb",
     "bounds": {
       "min": [
         -0.275,
@@ -343,7 +343,7 @@
     }
   },
   "wall_clock": {
-    "file": "./models/kahve/props/wall_clock/wall_clock_1k.gltf",
+    "file": "./models/kahve/props/wall_clock.glb",
     "bounds": {
       "min": [
         -0.16,
@@ -369,7 +369,7 @@
     }
   },
   "hanging_industrial_lamp": {
-    "file": "./models/kahve/props/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf",
+    "file": "./models/kahve/props/hanging_industrial_lamp.glb",
     "bounds": {
       "min": [
         -0.275,
@@ -392,7 +392,7 @@
     }
   },
   "television_02": {
-    "file": "./models/kahve/props/television_02/television_02_1k.gltf",
+    "file": "./models/kahve/props/television_02.glb",
     "bounds": {
       "min": [
         -0.202,
@@ -415,7 +415,7 @@
     }
   },
   "CoffeeCart_01": {
-    "file": "./models/kahve/props/CoffeeCart_01/CoffeeCart_01_1k.gltf",
+    "file": "./models/kahve/props/CoffeeCart_01.glb",
     "bounds": {
       "min": [
         -1.397,
@@ -440,7 +440,7 @@
     }
   },
   "portable_cassette_player": {
-    "file": "./models/kahve/props/portable_cassette_player/portable_cassette_player_1k.gltf",
+    "file": "./models/kahve/props/portable_cassette_player.glb",
     "bounds": {
       "min": [
         -0.069,
@@ -465,7 +465,7 @@
     }
   },
   "potted_plant_04": {
-    "file": "./models/kahve/props/potted_plant_04/potted_plant_04_1k.gltf",
+    "file": "./models/kahve/props/potted_plant_04.glb",
     "bounds": {
       "min": [
         -0.084,
@@ -491,7 +491,7 @@
     }
   },
   "industrial_wall_lamp": {
-    "file": "./models/kahve/props/industrial_wall_lamp/industrial_wall_lamp_1k.gltf",
+    "file": "./models/kahve/props/industrial_wall_lamp.glb",
     "bounds": {
       "min": [
         -0.137,
@@ -514,7 +514,7 @@
     }
   },
   "potted_plant_02": {
-    "file": "./models/kahve/props/potted_plant_02/potted_plant_02_1k.gltf",
+    "file": "./models/kahve/props/potted_plant_02.glb",
     "bounds": {
       "min": [
         -0.394,
@@ -539,7 +539,7 @@
     }
   },
   "potted_plant_01": {
-    "file": "./models/kahve/props/potted_plant_01/potted_plant_01_1k.gltf",
+    "file": "./models/kahve/props/potted_plant_01.glb",
     "bounds": {
       "min": [
         -0.338,
