@@ -1,0 +1,625 @@
+[
+  {
+    "text": "AIAN_M_1_Casual",
+    "ethnicity": "AIAN",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "AIAN_M_2_Casual",
+    "ethnicity": "AIAN",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "AIAN_F_1_Casual",
+    "ethnicity": "AIAN",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "AIAN_F_2_Casual",
+    "ethnicity": "AIAN",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "Asian_M_1_Casual",
+    "ethnicity": "Asian",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "Asian_M_2_Casual",
+    "ethnicity": "Asian",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "Asian_M_3_Casual",
+    "ethnicity": "Asian",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "Asian_F_1_Casual",
+    "ethnicity": "Asian",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "Asian_F_2_Casual",
+    "ethnicity": "Asian",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "Asian_F_3_Casual",
+    "ethnicity": "Asian",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "Black_M_1_Casual",
+    "ethnicity": "Black",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "Black_M_2_Casual",
+    "ethnicity": "Black",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "Black_M_3_Casual",
+    "ethnicity": "Black",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "Black_F_1_Casual",
+    "ethnicity": "Black",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "Black_F_2_Casual",
+    "ethnicity": "Black",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "Black_F_3_Casual",
+    "ethnicity": "Black",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "Hispanic_M_1_Casual",
+    "ethnicity": "Hispanic",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "Hispanic_M_2_Casual",
+    "ethnicity": "Hispanic",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "Hispanic_M_3_Casual",
+    "ethnicity": "Hispanic",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "Hispanic_F_1_Casual",
+    "ethnicity": "Hispanic",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "Hispanic_F_2_Casual",
+    "ethnicity": "Hispanic",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "Hispanic_F_3_Casual",
+    "ethnicity": "Hispanic",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "MENA_M_1_Casual",
+    "ethnicity": "MENA",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "MENA_M_2_Casual",
+    "ethnicity": "MENA",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "MENA_M_3_Casual",
+    "ethnicity": "MENA",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "MENA_F_1_Casual",
+    "ethnicity": "MENA",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "MENA_F_2_Casual",
+    "ethnicity": "MENA",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "NHPI_M_1_Casual",
+    "ethnicity": "NHPI",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "NHPI_M_2_Casual",
+    "ethnicity": "NHPI",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "White_M_1_Casual",
+    "ethnicity": "White",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "White_M_2_Casual",
+    "ethnicity": "White",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "White_M_3_Casual",
+    "ethnicity": "White",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "White_F_1_Casual",
+    "ethnicity": "White",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "White_F_2_Casual",
+    "ethnicity": "White",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "White_F_3_Casual",
+    "ethnicity": "White",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "X_AIAN_M_1_Casual",
+    "ethnicity": "X_AIAN",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "X_AIAN_F_1_Casual",
+    "ethnicity": "X_AIAN",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "X_MENA_F_1_Casual",
+    "ethnicity": "X_MENA",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "X_NHPI_F_1_Casual",
+    "ethnicity": "X_NHPI",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "X_NHPI_F_2_Casual",
+    "ethnicity": "X_NHPI",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "2"
+  },
+  {
+    "text": "X_NHPI_F_3_Casual",
+    "ethnicity": "X_NHPI",
+    "gender": "F",
+    "outfit": "Casual",
+    "num": "3"
+  },
+  {
+    "text": "X_NHPI_M_1_Casual",
+    "ethnicity": "X_NHPI",
+    "gender": "M",
+    "outfit": "Casual",
+    "num": "1"
+  },
+  {
+    "text": "White_M_1_Busi",
+    "ethnicity": "White",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "Hispanic_M_1_Busi",
+    "ethnicity": "Hispanic",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "Black_M_1_Busi",
+    "ethnicity": "Black",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "Asian_M_1_Busi",
+    "ethnicity": "Asian",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "MENA_M_1_Busi",
+    "ethnicity": "MENA",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "AIAN_M_1_Busi",
+    "ethnicity": "AIAN",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "NHPI_M_1_Busi",
+    "ethnicity": "NHPI",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "X_NHPI_M_1_Busi",
+    "ethnicity": "X_NHPI",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "X_AIAN_M_1_Busi",
+    "ethnicity": "X_AIAN",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "X_MENA_F_1_Busi",
+    "ethnicity": "X_MENA",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "White_F_1_Busi",
+    "ethnicity": "White",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "Hispanic_F_1_Busi",
+    "ethnicity": "Hispanic",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "Black_F_1_Busi",
+    "ethnicity": "Black",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "Asian_F_1_Busi",
+    "ethnicity": "Asian",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "MENA_F_1_Busi",
+    "ethnicity": "MENA",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "AIAN_F_1_Busi",
+    "ethnicity": "AIAN",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "NHPI_M_2_Busi",
+    "ethnicity": "NHPI",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "X_NHPI_F_1_Busi",
+    "ethnicity": "X_NHPI",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "X_AIAN_F_1_Busi",
+    "ethnicity": "X_AIAN",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "1"
+  },
+  {
+    "text": "White_M_2_Busi",
+    "ethnicity": "White",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "Hispanic_M_2_Busi",
+    "ethnicity": "Hispanic",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "Black_M_2_Busi",
+    "ethnicity": "Black",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "Asian_M_2_Busi",
+    "ethnicity": "Asian",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "MENA_M_2_Busi",
+    "ethnicity": "MENA",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "AIAN_M_2_Busi",
+    "ethnicity": "AIAN",
+    "gender": "M",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "X_NHPI_F_2_Busi",
+    "ethnicity": "X_NHPI",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "White_F_2_Busi",
+    "ethnicity": "White",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "Hispanic_F_2_Busi",
+    "ethnicity": "Hispanic",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "Black_F_2_Busi",
+    "ethnicity": "Black",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "Asian_F_2_Busi",
+    "ethnicity": "Asian",
+    "gender": "F",
+    "outfit": "Busi",
+    "num": "2"
+  },
+  {
+    "text": "White_M_1_Milit",
+    "ethnicity": "White",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "Hispanic_M_1_Milit",
+    "ethnicity": "Hispanic",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "Black_M_1_Milit",
+    "ethnicity": "Black",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "Asian_M_1_Milit",
+    "ethnicity": "Asian",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "MENA_M_1_Milit",
+    "ethnicity": "MENA",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "AIAN_M_1_Milit",
+    "ethnicity": "AIAN",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "NHPI_M_1_Milit",
+    "ethnicity": "NHPI",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "X_NHPI_M_1_Milit",
+    "ethnicity": "X_NHPI",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "X_AIAN_M_1_Milit",
+    "ethnicity": "X_AIAN",
+    "gender": "M",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "X_MENA_F_1_Milit",
+    "ethnicity": "X_MENA",
+    "gender": "F",
+    "outfit": "Milit",
+    "num": "1"
+  },
+  {
+    "text": "White_M_1_Util",
+    "ethnicity": "White",
+    "gender": "M",
+    "outfit": "Util",
+    "num": "1"
+  },
+  {
+    "text": "Hispanic_M_1_Util",
+    "ethnicity": "Hispanic",
+    "gender": "M",
+    "outfit": "Util",
+    "num": "1"
+  },
+  {
+    "text": "Black_M_1_Util",
+    "ethnicity": "Black",
+    "gender": "M",
+    "outfit": "Util",
+    "num": "1"
+  },
+  {
+    "text": "Asian_M_1_Util",
+    "ethnicity": "Asian",
+    "gender": "M",
+    "outfit": "Util",
+    "num": "1"
+  },
+  {
+    "text": "MENA_M_1_Util",
+    "ethnicity": "MENA",
+    "gender": "M",
+    "outfit": "Util",
+    "num": "1"
+  },
+  {
+    "text": "AIAN_M_1_Util",
+    "ethnicity": "AIAN",
+    "gender": "M",
+    "outfit": "Util",
+    "num": "1"
+  },
+  {
+    "text": "NHPI_M_1_Util",
+    "ethnicity": "NHPI",
+    "gender": "M",
+    "outfit": "Util",
+    "num": "1"
+  }
+]
