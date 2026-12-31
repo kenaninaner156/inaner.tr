@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "groups": {
+    "tile_clack": [
+      "./audio/sfx/tile_clack_1.m4a",
+      "./audio/sfx/tile_clack_2.m4a",
+      "./audio/sfx/tile_clack_3.m4a",
+      "./audio/sfx/tile_clack_4.m4a",
+      "./audio/sfx/tile_clack_5.m4a"
+    ],
+    "tile_slam": [
+      "./audio/sfx/tile_slam_1.m4a",
+      "./audio/sfx/tile_slam_2.m4a",
+      "./audio/sfx/tile_slam_3.m4a",
+      "./audio/sfx/tile_slam_4.m4a",
+      "./audio/sfx/tile_slam_5.m4a"
+    ],
+    "tile_pickup": [
+      "./audio/sfx/tile_pickup_1.m4a",
+      "./audio/sfx/tile_pickup_2.m4a",
+      "./audio/sfx/tile_pickup_3.m4a",
+      "./audio/sfx/tile_pickup_4.m4a"
+    ],
+    "tile_slide": [
+      "./audio/sfx/tile_slide_1.m4a",
+      "./audio/sfx/tile_slide_2.m4a",
+      "./audio/sfx/tile_slide_3.m4a",
+      "./audio/sfx/tile_slide_4.m4a"
+    ],
+    "tile_shuffle": [
+      "./audio/sfx/tile_shuffle_1.m4a",
+      "./audio/sfx/tile_shuffle_2.m4a",
+      "./audio/sfx/tile_shuffle_3.m4a"
+    ],
+    "dice_hit": [
+      "./audio/sfx/dice_hit_1.m4a",
+      "./audio/sfx/dice_hit_2.m4a",
+      "./audio/sfx/dice_hit_3.m4a",
+      "./audio/sfx/dice_hit_4.m4a",
+      "./audio/sfx/dice_hit_5.m4a"
+    ],
+    "kapak_slap": [
+      "./audio/sfx/kapak_slap_1.m4a",
+      "./audio/sfx/kapak_slap_2.m4a",
+      "./audio/sfx/kapak_slap_3.m4a",
+      "./audio/sfx/kapak_slap_4.m4a"
+    ],
+    "knuckle": [
+      "./audio/sfx/knuckle_1.m4a",
+      "./audio/sfx/knuckle_2.m4a",
+      "./audio/sfx/knuckle_3.m4a",
+      "./audio/sfx/knuckle_4.m4a"
+    ],
+    "tea_clink": [
+      "./audio/sfx/tea_clink_1.m4a",
+      "./audio/sfx/tea_clink_2.m4a",
+      "./audio/sfx/tea_clink_3.m4a",
+      "./audio/sfx/tea_clink_4.m4a"
+    ],
+    "tea_setdown": [
+      "./audio/sfx/tea_setdown_1.m4a",
+      "./audio/sfx/tea_setdown_2.m4a"
+    ],
+    "paper": [
+      "./audio/sfx/paper_1.m4a",
+      "./audio/sfx/paper_2.m4a",
+      "./audio/sfx/paper_3.m4a"
+    ],
+    "lighter": [
+      "./audio/sfx/lighter.m4a"
+    ],
+    "darbuka_dum": [
+      "./audio/sfx/darbuka_dum_1.m4a",
+      "./audio/sfx/darbuka_dum_2.m4a",
+      "./audio/sfx/darbuka_dum_3.m4a"
+    ],
+    "darbuka_tek": [
+      "./audio/sfx/darbuka_tek_1.m4a",
+      "./audio/sfx/darbuka_tek_2.m4a",
+      "./audio/sfx/darbuka_tek_3.m4a"
+    ],
+    "darbuka_ka": [
+      "./audio/sfx/darbuka_ka_1.m4a",
+      "./audio/sfx/darbuka_ka_2.m4a",
+      "./audio/sfx/darbuka_ka_3.m4a"
+    ],
+    "okey_shimmer": [
+      "./audio/sfx/okey_shimmer.m4a"
+    ],
+    "win_normal": [
+      "./audio/sfx/win_normal.m4a"
+    ],
+    "win_elden": [
+      "./audio/sfx/win_elden.m4a"
+    ],
+    "win_joker": [
+      "./audio/sfx/win_joker.m4a"
+    ],
+    "okey_burst": [
+      "./audio/sfx/okey_burst.m4a"
+    ]
+  }
+}

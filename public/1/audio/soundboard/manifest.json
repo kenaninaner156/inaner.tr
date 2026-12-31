@@ -1,0 +1,586 @@
+{
+  "version": 2,
+  "envelopeHz": 25,
+  "clips": [
+    {
+      "id": "m_01",
+      "gender": "male",
+      "slot": 1,
+      "emoji": "💥",
+      "labelTr": "Hassiktir!",
+      "labelEn": "Oh Shit!",
+      "tags": [
+        "islek_self",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_01.m4a?v=2",
+      "durationMs": 3344,
+      "envHex": "9b744483005f9544310000000000000000000000000036ceba997543b810476511530000134982413410"
+    },
+    {
+      "id": "m_02",
+      "gender": "male",
+      "slot": 2,
+      "emoji": "😈",
+      "labelTr": "Göt Oldun!",
+      "labelEn": "Got Wrecked!",
+      "tags": [
+        "islek_other",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_02.m4a?v=2",
+      "durationMs": 3994,
+      "envHex": "38adb9aa4fd31aa75254343321000000000000000000000000000005cda6557dbb71691267610007cdb613ec814442332310"
+    },
+    {
+      "id": "m_03",
+      "gender": "male",
+      "slot": 3,
+      "emoji": "👑",
+      "labelTr": "Koydum Geçtim",
+      "labelEn": "Owned Ya!",
+      "tags": [
+        "round_win",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_03.m4a?v=2",
+      "durationMs": 3437,
+      "envHex": "3acccbcebadda630000000000000000000000000000005edfb4ecc87b63510479510007dd758c67c731331"
+    },
+    {
+      "id": "m_04",
+      "gender": "male",
+      "slot": 4,
+      "emoji": "💀",
+      "labelTr": "Böyle Elin...",
+      "labelEn": "Trash Hand!",
+      "tags": [
+        "round_lose",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_04.m4a?v=2",
+      "durationMs": 2577,
+      "envHex": "116efddacbac9ba86bccdda315dcccdeca7445510004cb8425975a423b8102310"
+    },
+    {
+      "id": "m_05",
+      "gender": "male",
+      "slot": 5,
+      "emoji": "🎲",
+      "labelTr": "Bismillah Lan",
+      "labelEn": "Let's Roll!",
+      "tags": [
+        "round_start",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_05.m4a?v=2",
+      "durationMs": 3738,
+      "envHex": "7fa6d89d753afdc7642200000000000000000000000000000024accc529ec26dea435dbdc400017cdcd61663344100"
+    },
+    {
+      "id": "m_06",
+      "gender": "male",
+      "slot": 6,
+      "emoji": "⏩",
+      "labelTr": "At Artık Lan!",
+      "labelEn": "Hurry Up!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_06.m4a?v=2",
+      "durationMs": 3785,
+      "envHex": "7bdfb94297119cb40471004310000000000000000000000000027aa8434dddab407ca43b59ca30025bba64388531220"
+    },
+    {
+      "id": "m_07",
+      "gender": "male",
+      "slot": 7,
+      "emoji": "✊",
+      "labelTr": "Nah Alırsın",
+      "labelEn": "No Chance!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_07.m4a?v=2",
+      "durationMs": 3344,
+      "envHex": "28ec99eebdc7447a8a91463443200000000000000000000000000000019a8fd45dfccbcbb91275224200"
+    },
+    {
+      "id": "m_08",
+      "gender": "male",
+      "slot": 8,
+      "emoji": "🤬",
+      "labelTr": "Siktir Git!",
+      "labelEn": "Fuck Off!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_08.m4a?v=2",
+      "durationMs": 2136,
+      "envHex": "135d4118f956e3004558810006effec5c637ba456cdd5325443310"
+    },
+    {
+      "id": "m_09",
+      "gender": "male",
+      "slot": 9,
+      "emoji": "💩",
+      "labelTr": "Sıçtık Cafer",
+      "labelEn": "We're Screwed",
+      "tags": [
+        "islek_self",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_09.m4a?v=2",
+      "durationMs": 3576,
+      "envHex": "123ba2421a8103aeea17cea49cc42451122110000000000000000000000000000003dc129ccfd6c3006c745410"
+    },
+    {
+      "id": "m_10",
+      "gender": "male",
+      "slot": 10,
+      "emoji": "🔥",
+      "labelTr": "Yaktım Seni",
+      "labelEn": "Burned You!",
+      "tags": [
+        "islek_other",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_10.m4a?v=2",
+      "durationMs": 3646,
+      "envHex": "10000110000000000000000000000000148ba5111bd744afdcccb972235a500026dfd9445bdbba8daadc34322310"
+    },
+    {
+      "id": "m_11",
+      "gender": "male",
+      "slot": 11,
+      "emoji": "🤯",
+      "labelTr": "Balına Sıçayım",
+      "labelEn": "Insane Luck!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_11.m4a?v=2",
+      "durationMs": 3738,
+      "envHex": "568dffacdda7100345ddccb8bb99a96332224432100000000000000000000000000000018db501bc9529d536322210"
+    },
+    {
+      "id": "m_12",
+      "gender": "male",
+      "slot": 12,
+      "emoji": "😂",
+      "labelTr": "Koptum Amk",
+      "labelEn": "Dead Laughing",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_12.m4a?v=2",
+      "durationMs": 3785,
+      "envHex": "8cadeaac92000000000000000000000000006bcc57dcc7aedefc305bbacccdb613cc855466100144d99cddba6243100"
+    },
+    {
+      "id": "m_13",
+      "gender": "male",
+      "slot": 13,
+      "emoji": "👀",
+      "labelTr": "Taş Mı Çaldın?",
+      "labelEn": "Stealing Tiles?",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_13.m4a?v=2",
+      "durationMs": 2717,
+      "envHex": "7feecfec443dbbcbc74a99eec30aaa536a632cbadcb8544689300023beddc8533220"
+    },
+    {
+      "id": "m_14",
+      "gender": "male",
+      "slot": 14,
+      "emoji": "🏆",
+      "labelTr": "Babanız Geldi",
+      "labelEn": "Daddy's Here",
+      "tags": [
+        "round_win",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_14.m4a?v=2",
+      "durationMs": 2299,
+      "envHex": "2a619bdda417c976345751003c812dfdba7bc5db55664baa8423243310"
+    },
+    {
+      "id": "m_15",
+      "gender": "male",
+      "slot": 15,
+      "emoji": "🤡",
+      "labelTr": "Mal Gibi Kaldık",
+      "labelEn": "Got Caught!",
+      "tags": [
+        "round_lose",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_15.m4a?v=2",
+      "durationMs": 2508,
+      "envHex": "3adec649dd944532364347820007fe85eed615efbbbbcdd8498b60367831300"
+    },
+    {
+      "id": "m_16",
+      "gender": "male",
+      "slot": 16,
+      "emoji": "🍵",
+      "labelTr": "Çaylar Benden",
+      "labelEn": "Tea's On Me",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_16.m4a?v=2",
+      "durationMs": 4226,
+      "envHex": "cfb565a611beecdedfd802454320000000000000000000000000000000000236dfdeedabcec9ccdc97134add98bcc9629765424320"
+    },
+    {
+      "id": "m_17",
+      "gender": "male",
+      "slot": 17,
+      "emoji": "🖕",
+      "labelTr": "Bana Ne Lan",
+      "labelEn": "I Don't Care",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_17.m4a?v=2",
+      "durationMs": 3320,
+      "envHex": "9eefdcdecbca63200000000000000000000000000002a8531cd5ceda14c857bb717c7bb5000178253200"
+    },
+    {
+      "id": "m_18",
+      "gender": "male",
+      "slot": 18,
+      "emoji": "🚨",
+      "labelTr": "Hile Var Hocam",
+      "labelEn": "Rigged Game!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_18.m4a?v=2",
+      "durationMs": 3924,
+      "envHex": "9ccfedb75bbbbca989a9ab9a844321000000000000000000000000000133a7531cbba8dcba32bd6008aabbba71275443210"
+    },
+    {
+      "id": "m_19",
+      "gender": "male",
+      "slot": 19,
+      "emoji": "🥶",
+      "labelTr": "Dondun Mu Lan?",
+      "labelEn": "You Frozen?",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_19.m4a?v=2",
+      "durationMs": 3762,
+      "envHex": "1575acb71000000000000000000000000002acded6efeeca4ecb87413464000004af9143b607c9533ba365443434310"
+    },
+    {
+      "id": "m_20",
+      "gender": "male",
+      "slot": 20,
+      "emoji": "🚬",
+      "labelTr": "Yak Sigarayı",
+      "labelEn": "Light One Up",
+      "tags": [
+        "round_start",
+        "manual"
+      ],
+      "url": "./audio/soundboard/male/m_20.m4a?v=2",
+      "durationMs": 4505,
+      "envHex": "46bb92002cf75433724554797310023aabcb9305986522532321000000000000000000000000000000001246a8887957a9844204433121220"
+    },
+    {
+      "id": "f_01",
+      "gender": "female",
+      "slot": 1,
+      "emoji": "💥",
+      "labelTr": "Hassiktir Be!",
+      "labelEn": "Oh Shit!",
+      "tags": [
+        "islek_self",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_01.m4a?v=2",
+      "durationMs": 3529,
+      "envHex": "bd45565004c97aa973000000000000000000000016dfecb94527617b6000566100008cdda1369744299832520"
+    },
+    {
+      "id": "f_02",
+      "gender": "female",
+      "slot": 2,
+      "emoji": "💅",
+      "labelTr": "Göt Oldun!",
+      "labelEn": "Got Wrecked!",
+      "tags": [
+        "islek_other",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_02.m4a?v=2",
+      "durationMs": 3692,
+      "envHex": "abdb7ba57f819a963875159400245310000000000000000000000005db734899a318307a60000005c77aa72223310"
+    },
+    {
+      "id": "f_03",
+      "gender": "female",
+      "slot": 3,
+      "emoji": "👑",
+      "labelTr": "Koydum Geçtim",
+      "labelEn": "Queen Wins!",
+      "tags": [
+        "round_win",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_03.m4a?v=2",
+      "durationMs": 3506,
+      "envHex": "3bbc57776571144333100000000000000000000000000bff6bdda7ec242067510003ceb99239137663210231"
+    },
+    {
+      "id": "f_04",
+      "gender": "female",
+      "slot": 4,
+      "emoji": "💀",
+      "labelTr": "Böyle Elin...",
+      "labelEn": "Trash Hand!",
+      "tags": [
+        "round_lose",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_04.m4a?v=2",
+      "durationMs": 3599,
+      "envHex": "4dfeacbda48862577675016877665543320000000000000000000000002ab715cca8777721784422a986654221"
+    },
+    {
+      "id": "f_05",
+      "gender": "female",
+      "slot": 5,
+      "emoji": "🎲",
+      "labelTr": "Başlıyoruz!",
+      "labelEn": "Let's Go!",
+      "tags": [
+        "round_start",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_05.m4a?v=2",
+      "durationMs": 3460,
+      "envHex": "ab68b86a643887669963100000000000000000000000007df745ea6dfd8b8874334410007fa451688833110"
+    },
+    {
+      "id": "f_06",
+      "gender": "female",
+      "slot": 6,
+      "emoji": "⏩",
+      "labelTr": "At Artık Ya!",
+      "labelEn": "Hurry Up!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_06.m4a?v=2",
+      "durationMs": 3344,
+      "envHex": "6dfff8114de8025100386300000000000000000000002aca44aca97702268aa2896200afe52488624200"
+    },
+    {
+      "id": "f_07",
+      "gender": "female",
+      "slot": 7,
+      "emoji": "✊",
+      "labelTr": "Nah Alırsın",
+      "labelEn": "Not Today!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_07.m4a?v=2",
+      "durationMs": 3019,
+      "envHex": "5ef8127d9895b950274045342420000000000000000000000001de551a319605998269665410"
+    },
+    {
+      "id": "f_08",
+      "gender": "female",
+      "slot": 8,
+      "emoji": "🤬",
+      "labelTr": "Siktir Git!",
+      "labelEn": "Fuck Off!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_08.m4a?v=2",
+      "durationMs": 2322,
+      "envHex": "2371039945a502ab9500137eda53a95ef60128636562598753425652410"
+    },
+    {
+      "id": "f_09",
+      "gender": "female",
+      "slot": 9,
+      "emoji": "💩",
+      "labelTr": "Sıçtık Kız!",
+      "labelEn": "We're Screwed",
+      "tags": [
+        "islek_self",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_09.m4a?v=2",
+      "durationMs": 3251,
+      "envHex": "cea4372415600167522100000000000000000000001be11ccce587005ffca9410006e61a7b4328a710"
+    },
+    {
+      "id": "f_10",
+      "gender": "female",
+      "slot": 10,
+      "emoji": "🔥",
+      "labelTr": "Yaktım Seni",
+      "labelEn": "Burned You!",
+      "tags": [
+        "islek_other",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_10.m4a?v=2",
+      "durationMs": 3529,
+      "envHex": "bf51009a7300000000000000000000001ae5119cd54ecc559506946620000003dfe632addc98ca89739853310"
+    },
+    {
+      "id": "f_11",
+      "gender": "female",
+      "slot": 11,
+      "emoji": "🤯",
+      "labelTr": "Balına Sıçayım",
+      "labelEn": "Insane Luck!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_11.m4a?v=2",
+      "durationMs": 3320,
+      "envHex": "8fc36fca1157000006fadcb9431257865200000000000000000000000009d9ea79539976676258554100"
+    },
+    {
+      "id": "f_12",
+      "gender": "female",
+      "slot": 12,
+      "emoji": "😂",
+      "labelTr": "Koptum Amk",
+      "labelEn": "Dead Laughing",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_12.m4a?v=2",
+      "durationMs": 2183,
+      "envHex": "adfbbb13e7006cdc89785029a8796410000024811609a3bb4006640"
+    },
+    {
+      "id": "f_13",
+      "gender": "female",
+      "slot": 13,
+      "emoji": "👀",
+      "labelTr": "Taş Mı Çaldın?",
+      "labelEn": "Stealing Tiles?",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_13.m4a?v=2",
+      "durationMs": 2461,
+      "envHex": "23df89cb63759a85149833574257478a883224455664200013bb9753342210"
+    },
+    {
+      "id": "f_14",
+      "gender": "female",
+      "slot": 14,
+      "emoji": "🏆",
+      "labelTr": "Kudurun!",
+      "labelEn": "Stay Mad!",
+      "tags": [
+        "round_win",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_14.m4a?v=2",
+      "durationMs": 3228,
+      "envHex": "55aaacbb9a117544310000000000000000000000000016cfc84376667308a100a9311565535655420"
+    },
+    {
+      "id": "f_15",
+      "gender": "female",
+      "slot": 15,
+      "emoji": "🤡",
+      "labelTr": "Mal Gibi Kaldım",
+      "labelEn": "Got Caught!",
+      "tags": [
+        "round_lose",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_15.m4a?v=2",
+      "durationMs": 2438,
+      "envHex": "be75bcb54312ab966677630001b9deeaf814ba542998aa942544037863242"
+    },
+    {
+      "id": "f_16",
+      "gender": "female",
+      "slot": 16,
+      "emoji": "☕",
+      "labelTr": "Keyfim Mis",
+      "labelEn": "Pure Bliss",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_16.m4a?v=2",
+      "durationMs": 3855,
+      "envHex": "9f81013aeeb94434239971000003caaca8374269863100000000000000000000000000000bee714abcbba733106525420"
+    },
+    {
+      "id": "f_17",
+      "gender": "female",
+      "slot": 17,
+      "emoji": "🖕",
+      "labelTr": "Bana Ne Be",
+      "labelEn": "Don't Care",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_17.m4a?v=2",
+      "durationMs": 3111,
+      "envHex": "6da997778628852000000000000000000000000cf917bdcb35cc77a93367634244310000725410"
+    },
+    {
+      "id": "f_18",
+      "gender": "female",
+      "slot": 18,
+      "emoji": "🚨",
+      "labelTr": "Hile Var Ya!",
+      "labelEn": "Rigged Game!",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_18.m4a?v=2",
+      "durationMs": 4017,
+      "envHex": "3bccfec775a9216933677337766954753100000000000000000000000000247315de999d88713860116526786720598765420"
+    },
+    {
+      "id": "f_19",
+      "gender": "female",
+      "slot": 19,
+      "emoji": "🥶",
+      "labelTr": "Uyudun Mu?",
+      "labelEn": "Did You Nap?",
+      "tags": [
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_19.m4a?v=2",
+      "durationMs": 3506,
+      "envHex": "ad7ab7310000000000000000000003adc6bcceefecb79628741134b6f9991484bb9667103862561045442210"
+    },
+    {
+      "id": "f_20",
+      "gender": "female",
+      "slot": 20,
+      "emoji": "🚬",
+      "labelTr": "Yak Bir Tane",
+      "labelEn": "Take A Breath",
+      "tags": [
+        "round_start",
+        "manual"
+      ],
+      "url": "./audio/soundboard/female/f_20.m4a?v=2",
+      "durationMs": 4319,
+      "envHex": "17ab887358875314541000002af5989868776511532234432100000000000000000000000000000002368aa67428a767622224332110"
+    }
+  ]
+}
