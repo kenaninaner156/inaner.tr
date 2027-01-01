@@ -20,11 +20,23 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-BPgpBN2D.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/vendor-three-CgGh27Pc.js">
-    <link rel="modulepreload" crossorigin href="./assets/vendor-misc-CRdgAfb7.js">
-    <link rel="modulepreload" crossorigin href="./assets/vendor-r3f-KeQps_N_.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-N8tWZsch.css">
+    <script>
+      (function () {
+        var standalone =
+          window.navigator.standalone === true ||
+          (window.matchMedia &&
+            (window.matchMedia('(display-mode: standalone)').matches ||
+              window.matchMedia('(display-mode: fullscreen)').matches));
+        if (standalone) {
+          document.documentElement.classList.add('pwa-standalone');
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-Q2v0l1a9.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/vendor-three-DHw4zqq_.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-misc-CC_RwtIn.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-r3f-DeU3OHr3.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-CaFg6JP0.css">
   </head>
   <body class="bg-[#0b0d14] text-[#f5f5f7] overflow-hidden select-none">
     <div id="root"></div>
